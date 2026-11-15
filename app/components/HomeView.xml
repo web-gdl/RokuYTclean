@@ -29,10 +29,10 @@
 
         <Group id="settingsPanel" translation="[290,40]" visible="false">
             <Label text="Ajustes" width="940" font="font:LargeBoldSystemFont" color="0xF2F2F4FF" />
-            <LabelList id="settings" translation="[0,64]" itemSize="[760,52]" itemSpacing="[0,6]" numRows="7"
+            <LabelList id="settings" translation="[0,64]" itemSize="[760,52]" itemSpacing="[0,6]" numRows="8"
                 textHorizAlign="left" color="0xD6D8DEFF" focusedColor="0xFFFFFFFF" focusBitmapBlendColor="0x2B5FD9FF"
                 font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
-            <Label id="settingsNote" translation="[0,500]" width="900" wrap="true" font="font:SmallestSystemFont" color="0x8A8D96FF" />
+            <Label id="settingsNote" translation="[0,560]" width="900" wrap="true" font="font:SmallestSystemFont" color="0x8A8D96FF" />
         </Group>
     </children>
 </component>

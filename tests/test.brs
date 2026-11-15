@@ -47,7 +47,10 @@ sub main()
 
     ' --- DASH
     player = ParseJson(ReadAsciiFile("pkg:/tests/player.json"))
-    mpd = DashBuild(player["streamingData"]["adaptiveFormats"], 720, 213)
+    built = DashBuild(player["streamingData"]["adaptiveFormats"], 720, 213)
+    mpd = built.xml
+    check("dash probe audio", built.urls[0], "https://gv.example/videoplayback?a=1&itag=140")
+    check("dash probe video", built.urls[1], "https://gv.example/videoplayback?a=1&itag=136")
     print mpd
     check("mpd has 720", mpd.Instr("height=" + Chr(34) + "720" + Chr(34)) >= 0, true)
     check("mpd no 1080", mpd.Instr("1080") >= 0, false)
@@ -59,13 +62,16 @@ sub main()
     check("mpd escaped", mpd.Instr("&amp;itag=136") >= 0, true)
     check("mpd no cipher fmt", mpd.Instr("id=" + Chr(34) + "135" + Chr(34)) >= 0, false)
     check("mpd ranges", mpd.Instr("indexRange=" + Chr(34) + "741-1200" + Chr(34)) >= 0, true)
-    low = DashBuild(player["streamingData"]["adaptiveFormats"], 144, 213)
+    low = DashBuild(player["streamingData"]["adaptiveFormats"], 144, 213).xml
     check("fallback lowest", low.Instr("height=" + Chr(34) + "360" + Chr(34)) >= 0, true)
     check("muxed", YtMuxedUrl(player["streamingData"]["formats"]), "https://gv.example/videoplayback?itag=18")
-    check("no formats", DashBuild(invalid, 720, 10), "")
+    check("no formats", DashBuild(invalid, 720, 10).xml, "")
 
     ' --- Contexto
-    ctx = FormatJson(YtContext(CfgPlayerClients()[1], "VIS"))
+    ctx = FormatJson(YtContext(CfgPlayerClients()[2], "VIS"))
+    check("clients", CfgPlayerClients().Count(), 4)
+    rx = CreateObject("roRegex", "^(https?://\S+)\s*$", "m").Match("#EXTM3U" + Chr(10) + "#EXT-X-STREAM-INF:BANDWIDTH=1" + Chr(10) + "https://m.example/a/b.m3u8" + Chr(10))
+    check("hls variant regex", rx[1], "https://m.example/a/b.m3u8")
     print ctx
     check("ctx camelCase", ctx.Instr(Chr(34) + "androidSdkVersion" + Chr(34) + ":32") >= 0, true)
     check("ctx visitor", ctx.Instr(Chr(34) + "visitorData" + Chr(34)) >= 0, true)

@@ -11,7 +11,7 @@
 | Destino | Cuándo | Qué recibe |
 |---|---|---|
 | `www.youtube.com` | Al buscar, abrir un canal, reproducir o actualizar suscripciones | La IP de la tele y lo que consultas, sin cuenta |
-| `*.googlevideo.com` | Al reproducir | La IP de la tele y el vídeo que se descarga |
+| `*.googlevideo.com` | Al reproducir (y al comprobar antes cada fuente) | La IP de la tele y el vídeo que se descarga |
 | `i.ytimg.com` | Al mostrar listas | La IP de la tele y las miniaturas pedidas |
 | `sponsor.ajay.app` | Al reproducir, con SponsorBlock activado | La IP de la tele y los 4 primeros caracteres del SHA-256 del ID del vídeo, que comparten muchos vídeos |
 | `127.0.0.1` | Al reproducir | Nada sale de la tele: es el servidor interno del manifiesto |

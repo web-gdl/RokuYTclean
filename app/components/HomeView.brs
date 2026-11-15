@@ -190,6 +190,7 @@ sub renderSettings(focusIndex as integer)
         "Historial:  " + onOff(settings.history)
         "País o región del contenido:  " + region
         "Borrar guardados, suscripciones e historial"
+        "Diagnóstico de la última reproducción"
         "Acerca de YT Clean"
     ]
     content = CreateObject("roSGNode", "ContentNode")
@@ -231,6 +232,9 @@ sub onSettingSelected()
         m.top.action = { act: "confirmclear" }
         return
     else if index = 6
+        m.top.action = { act: "diag" }
+        return
+    else if index = 7
         m.top.action = { act: "about" }
         return
     end if

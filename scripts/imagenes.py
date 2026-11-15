@@ -218,13 +218,14 @@ def ajustes():
     c.text(290, 40, "Ajustes", 28, FG, True)
     rows = ["Calidad máxima:  720p", "SponsorBlock (saltar patrocinios):  Activado", "Shorts:  Ocultos",
             "Historial:  Desactivado", "País o región del contenido:  Automático",
-            "Borrar guardados, suscripciones e historial", "Acerca de YT Clean"]
+            "Borrar guardados, suscripciones e historial", "Diagnóstico de la última reproducción",
+            "Acerca de YT Clean"]
     for i, r in enumerate(rows):
         y = 104 + i * 58
         if i == 0:
             c.rect(290, y, 760, 52, ACC, r=8)
         c.text(308, y + 26, r, 18, "#FFFFFF" if i == 0 else "#D6D8DE", i == 0, "lm")
-    c.wrap(290, 540, "Todo se guarda solo en esta Roku: hasta 40 vídeos guardados, 40 canales y 15 vídeos de historial. "
+    c.wrap(290, 600, "Todo se guarda solo en esta Roku: hasta 40 vídeos guardados, 40 canales y 15 vídeos de historial. "
            "Sin cuenta, sin anuncios y sin rastreo.", 14, DIM, 900, lines=3, lh=1.5)
     return c
 

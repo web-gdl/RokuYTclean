@@ -54,7 +54,16 @@ Pulsa **\*** sobre cualquier vídeo:
 
 Es el reproductor de la Roku, sin anuncios. Con SponsorBlock activado, al llegar a un tramo marcado se salta a su final y aparece un aviso («Se saltó: patrocinio»).
 
-Si un formato falla, la app prueba el siguiente sola: primero vídeo y audio separados en la calidad elegida (DASH), luego la lista adaptativa de YouTube (HLS) y, por último, un MP4 de 360p.
+Si un formato falla, la app prueba el siguiente sola: primero vídeo y audio separados en la calidad elegida (DASH), luego la lista adaptativa de YouTube (HLS) y, por último, un MP4 de 360p. Agotados los formatos de un cliente de YouTube, prueba con el siguiente (hay cuatro). Mientras tanto, bajo «Cargando...» se ve en qué paso va.
+
+### Si no se puede reproducir
+
+La app no vuelve al menú por su cuenta: se queda en una pantalla con el motivo y la lista de lo que intentó. Desde ahí:
+
+- **OK** abre el mismo vídeo en la app oficial de YouTube de la Roku (con anuncios), si está instalada.
+- **Atrás** vuelve a la lista.
+
+El mismo detalle queda en **Ajustes → Diagnóstico de la última reproducción**.
 
 ## Suscripciones
 
@@ -76,6 +85,7 @@ Pulsa **OK** sobre un ajuste para cambiarlo.
 | Historial | Activado / Desactivado | Desactivado |
 | País o región del contenido | Automático, MX, ES, AR, CO, CL, PE, VE, EC, US | Automático (el de la Roku) |
 | Borrar guardados, suscripciones e historial | Pide confirmación | — |
+| Diagnóstico de la última reproducción | Muestra qué clientes y formatos se probaron y con qué resultado | — |
 
 En una tele de 720p (como muchas de 32"), 720p es la opción adecuada: pedir 1080p solo gasta más red.
 

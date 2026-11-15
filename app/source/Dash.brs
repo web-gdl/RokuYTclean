@@ -16,9 +16,11 @@ function DashCodecs(mime as string) as string
     return ""
 end function
 
-' Devuelve el XML del manifiesto, o "" si no hay formatos utilizables.
-function DashBuild(formats as dynamic, maxHeight as integer, durationSeconds as integer) as string
-    if not UIsArray(formats) then return ""
+' Devuelve { xml, urls }: el manifiesto y las direcciones que usa (audio y mejor
+' vídeo) para poder comprobarlas. xml = "" si no hay formatos utilizables.
+function DashBuild(formats as dynamic, maxHeight as integer, durationSeconds as integer) as object
+    none = { xml: "", urls: [] }
+    if not UIsArray(formats) then return none
     videos = {}
     heights = []
     audio = invalid
@@ -64,12 +66,12 @@ function DashBuild(formats as dynamic, maxHeight as integer, durationSeconds as 
         videos[UInt(lowest["height"]).ToStr()] = lowest
         heights.Push(UInt(lowest["height"]))
     end if
-    if heights.Count() = 0 or audio = invalid then return ""
+    if heights.Count() = 0 or audio = invalid then return none
     heights.Sort()
 
     duration = durationSeconds
     if duration <= 0 then duration = Int(UInt(audio["approxDurationMs"]) / 1000)
-    if duration <= 0 then return ""
+    if duration <= 0 then return none
 
     q = Chr(34)
     nl = Chr(10)
@@ -109,7 +111,8 @@ function DashBuild(formats as dynamic, maxHeight as integer, durationSeconds as 
         xml = xml + DashSegments(video) + "</Representation>" + nl
     end for
     xml = xml + "</AdaptationSet>" + nl + "</Period>" + nl + "</MPD>" + nl
-    return xml
+    best = videos[heights[heights.Count() - 1].ToStr()]
+    return { xml: xml, urls: [audio["url"], best["url"]] }
 end function
 
 function DashSegments(format as object) as string

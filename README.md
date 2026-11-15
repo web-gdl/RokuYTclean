@@ -10,7 +10,7 @@
   &nbsp;·&nbsp; Roku TV o reproductor Roku en modo desarrollador
 </p>
 
-**Versión 0.1.0** (15-nov-2026) · primera versión. Ver [novedades](CHANGELOG.md).
+**Versión 0.1.1** (15-nov-2026) · reproducción más robusta y pantalla de diagnóstico. Ver [novedades](CHANGELOG.md).
 
 > Las imágenes son ilustraciones de la interfaz con contenido de ejemplo (títulos y canales inventados), no capturas de vídeos reales.
 
@@ -60,7 +60,9 @@ Más detalle en [docs/uso.md](docs/uso.md).
 
 ## Estado
 
-Esta primera versión ha pasado la comprobación estática de BrightScript y las pruebas automáticas de la lógica (lectura de resultados, RSS, manifiesto DASH y datos guardados), pero **todavía no se ha verificado en una Roku real**. Si algo falla, el error exacto se ve con `telnet IP-DE-LA-TELE 8085`; [abre una incidencia](https://github.com/web-gdl/RokuYTclean/issues) con ese texto.
+La app pasa la comprobación estática de BrightScript y las pruebas automáticas de la lógica, y la interfaz y la búsqueda funcionan en una Roku TV. **La reproducción depende de que YouTube acepte alguno de los clientes sin JavaScript** y todavía no está confirmada en un dispositivo real.
+
+Si un vídeo no se reproduce, la app lo explica en pantalla en vez de volver al menú. Para informar del fallo, abre **Ajustes → Diagnóstico de la última reproducción**, haz una foto y [abre una incidencia](https://github.com/web-gdl/RokuYTclean/issues). Cómo leer ese diagnóstico: [docs/mantenimiento.md](docs/mantenimiento.md).
 
 ## Diferencias con la app Android
 

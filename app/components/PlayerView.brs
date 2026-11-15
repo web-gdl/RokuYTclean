@@ -1,21 +1,31 @@
+' Reproduce un vídeo probando, por orden, las fuentes que entrega cada cliente
+' de YouTube. Nunca vuelve al menú en silencio: si nada funciona, se queda en
+' una pantalla que explica qué se intentó.
+
 sub init()
     m.video = m.top.findNode("video")
     m.overlay = m.top.findNode("overlay")
     m.status = m.top.findNode("status")
+    m.step = m.top.findNode("step")
+    m.details = m.top.findNode("details")
+    m.hint = m.top.findNode("hint")
     m.skip = m.top.findNode("skip")
     m.skipText = m.top.findNode("skipText")
     m.skipTimer = m.top.findNode("skipTimer")
+    m.watchTimer = m.top.findNode("watchTimer")
 
     m.item = invalid
     m.reqid = 0
     m.clientIndex = 0
     m.sources = []
     m.sourceIndex = 0
+    m.current = invalid
     m.info = invalid
     m.segments = []
     m.started = false
     m.failed = false
     m.lastError = ""
+    m.log = []
     m.serial = 0
     m.lastSkip = -1
     m.skipClock = CreateObject("roTimespan")
@@ -24,13 +34,15 @@ sub init()
     m.video.observeField("state", "onState")
     m.video.observeField("position", "onPosition")
     m.skipTimer.observeField("fire", "onSkipTimer")
+    m.watchTimer.observeField("fire", "onWatchTimer")
 end sub
 
 sub onActive()
     if m.top.active
-        m.video.setFocus(true)
+        if m.failed then m.top.setFocus(true) else m.video.setFocus(true)
     else
         m.reqid = m.reqid + 1
+        m.watchTimer.control = "stop"
         m.video.control = "stop"
     end if
 end sub
@@ -41,6 +53,10 @@ sub onItem()
     m.segments = []
     m.started = false
     m.failed = false
+    m.lastError = ""
+    m.log = []
+    m.info = invalid
+    m.current = invalid
     requestStreams()
     if StoreSettings().sponsor
         task = CreateObject("roSGNode", "ApiTask")
@@ -51,13 +67,32 @@ sub onItem()
     end if
 end sub
 
-sub showStatus(text as string)
-    m.status.text = text
+sub showLoading(stepText as string)
+    m.status.text = "Cargando..."
+    m.step.text = stepText
+    m.step.visible = true
+    m.details.visible = false
+    m.hint.visible = false
     m.overlay.visible = true
 end sub
 
+sub note(text as string)
+    m.log.Push(text)
+    saveDiagnostics("")
+end sub
+
+sub saveDiagnostics(heading as string)
+    lines = []
+    if heading <> "" then lines.Push(heading)
+    lines.Append(m.log)
+    title = ""
+    if m.item <> invalid then title = UStr(m.item.id)
+    m.global.lastdiag = { video: title, lines: lines }
+end sub
+
 sub requestStreams()
-    showStatus("Cargando...")
+    clients = CfgPlayerClients()
+    showLoading("Pidiendo el vídeo a YouTube (" + (m.clientIndex + 1).ToStr() + " de " + clients.Count().ToStr() + ")")
     task = CreateObject("roSGNode", "ApiTask")
     task.observeField("result", "onStreams")
     task.request = { op: "player", id: m.item.id, clientindex: m.clientIndex, reqid: m.reqid }
@@ -68,12 +103,13 @@ end sub
 sub onStreams(event as object)
     result = event.getData()
     if result = invalid or result.reqid <> m.reqid then return
+    if result.diag <> invalid and result.diag <> "" then note(result.diag)
+    if m.info = invalid or UStr(result.title) <> "" then m.info = result
     if result.sources = invalid or result.sources.Count() = 0
         if result.error <> invalid and result.error <> "" then m.lastError = result.error
         nextClient()
         return
     end if
-    m.info = result
     m.sources = result.sources
     m.sourceIndex = 0
     playSource()
@@ -83,38 +119,48 @@ sub nextClient()
     m.clientIndex = m.clientIndex + 1
     if m.clientIndex < CfgPlayerClients().Count()
         requestStreams()
-        return
+    else
+        showFailure()
     end if
+end sub
+
+sub showFailure()
     m.failed = true
+    m.watchTimer.control = "stop"
     message = m.lastError
     if message = "" then message = "No se pudo reproducir este vídeo."
-    showStatus(message + Chr(10) + Chr(10) + "Pulsa Atrás para volver.")
+    m.status.text = message
+    m.step.visible = false
+    text = "Qué se intentó:"
+    for each line in m.log
+        text = text + Chr(10) + "- " + line
+    end for
+    m.details.text = text
+    m.details.visible = true
+    m.hint.text = "OK: abrir en la app de YouTube de la Roku (con anuncios)     Atrás: volver"
+    m.hint.visible = true
+    m.overlay.visible = true
+    saveDiagnostics("No se pudo reproducir: " + message)
+    if m.top.active then m.top.setFocus(true)
 end sub
 
 sub playSource()
-    ' Se descartan las fuentes DASH si el servidor local no llegó a arrancar.
-    dashPort = 0
-    server = m.global.dashserver
-    if server <> invalid then dashPort = server.port
-    while m.sourceIndex < m.sources.Count()
-        if m.sources[m.sourceIndex].kind <> "dash" or dashPort > 0 then exit while
-        m.sourceIndex = m.sourceIndex + 1
-    end while
     if m.sourceIndex >= m.sources.Count()
         nextClient()
         return
     end if
-
     source = m.sources[m.sourceIndex]
+    m.current = source
     title = UStr(m.info.title)
     if title = "" then title = UStr(m.item.title)
 
     content = CreateObject("roSGNode", "ContentNode")
     content.title = title
     if source.kind = "dash"
+        server = m.global.dashserver
         server.manifest = source.mpd
         m.serial = m.serial + 1
-        content.url = "http://127.0.0.1:" + dashPort.ToStr() + "/video" + m.serial.ToStr() + ".mpd"
+        content.url = "http://127.0.0.1:" + server.port.ToStr() + "/video" + m.serial.ToStr() + ".mpd"
         content.streamformat = "dash"
     else if source.kind = "hls"
         content.url = source.url
@@ -129,6 +175,9 @@ sub playSource()
     end if
     if UTrue(m.info.live) then content.live = true
 
+    ' YouTube solo sirve el vídeo al mismo cliente que lo pidió: el reproductor
+    ' debe presentarse con su mismo User-Agent.
+    content.httpheaders = ["User-Agent: " + source.ua]
     agent = m.video.getHttpAgent()
     if agent <> invalid
         agent.SetCertificatesFile("common:/certs/ca-bundle.crt")
@@ -136,17 +185,39 @@ sub playSource()
         agent.SetHeaders({ "User-Agent": source.ua })
     end if
 
+    showLoading("Abriendo el vídeo (" + UStr(source.client) + ", " + source.kind + ")")
     m.video.content = content
     m.video.control = "play"
+    m.watchTimer.control = "stop"
+    m.watchTimer.control = "start"
     if m.top.active then m.video.setFocus(true)
+end sub
+
+' La fuente actual no sirve: se anota el motivo y se prueba la siguiente.
+sub sourceFailed(reason as string)
+    m.watchTimer.control = "stop"
+    label = "fuente"
+    if m.current <> invalid then label = UStr(m.current.client) + " " + UStr(m.current.kind)
+    note(label + ": " + reason)
+    m.lastError = "La Roku no pudo reproducir este vídeo."
+    m.video.control = "stop"
+    m.sourceIndex = m.sourceIndex + 1
+    playSource()
+end sub
+
+sub onWatchTimer()
+    if m.started or m.failed then return
+    sourceFailed("no empezó en 30 s (estado " + UStr(m.video.state) + ")")
 end sub
 
 sub onState()
     state = m.video.state
     if state = "playing"
+        m.watchTimer.control = "stop"
         m.overlay.visible = false
         if not m.started
             m.started = true
+            if m.current <> invalid then note("Reproduciendo con " + UStr(m.current.client) + " " + UStr(m.current.kind))
             entry = {
                 id: m.item.id
                 title: UStr(m.info.title)
@@ -158,20 +229,24 @@ sub onState()
             StoreAddHistory(entry)
         end if
     else if state = "error"
-        detail = UStr(m.video.errorMsg)
-        m.lastError = "La Roku no pudo reproducir este vídeo."
-        if detail <> "" then m.lastError = m.lastError + " (" + detail + ")"
-        m.video.control = "stop"
+        detail = "error " + UStr(m.video.errorCode)
+        if UStr(m.video.errorMsg) <> "" then detail = detail + " " + UStr(m.video.errorMsg)
         if m.started
             ' Falló a mitad de la reproducción: no se reintenta desde el principio.
-            m.failed = true
-            showStatus(m.lastError + Chr(10) + Chr(10) + "Pulsa Atrás para volver.")
+            note("a mitad del vídeo: " + detail)
+            m.video.control = "stop"
+            m.lastError = "La reproducción se interrumpió."
+            showFailure()
         else
-            m.sourceIndex = m.sourceIndex + 1
-            playSource()
+            sourceFailed(detail)
         end if
     else if state = "finished"
-        m.top.action = { act: "close" }
+        if m.started
+            m.top.action = { act: "close" }
+        else
+            ' «Terminado» sin haber mostrado nada: YouTube rechazó los fragmentos.
+            sourceFailed("terminó sin reproducir nada")
+        end if
     end if
 end sub
 
@@ -183,7 +258,7 @@ end sub
 
 ' SponsorBlock: al entrar en un tramo marcado se salta a su final.
 sub onPosition()
-    if m.segments.Count() = 0 then return
+    if not m.started or m.segments.Count() = 0 then return
     position = m.video.position
     for each segment in m.segments
         if position >= segment.first and position < segment.last - 1
@@ -209,3 +284,23 @@ end sub
 sub onSkipTimer()
     m.skip.visible = false
 end sub
+
+' Último recurso: abrir el vídeo en la app oficial de YouTube de la Roku.
+sub openInYouTubeApp()
+    manager = CreateObject("roAppManager")
+    if manager = invalid or FindMemberFunction(manager, "LaunchApp") = invalid
+        m.hint.text = "Esta Roku no permite abrir la app de YouTube desde aquí.     Atrás: volver"
+        return
+    end if
+    m.hint.text = "Abriendo la app de YouTube..."
+    manager.LaunchApp("837", "", { "contentId": m.item.id, "mediaType": "movie" })
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if m.failed and (key = "OK" or key = "play")
+        openInYouTubeApp()
+        return true
+    end if
+    return false
+end function

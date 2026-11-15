@@ -18,8 +18,8 @@ end function
 
 ' Clientes para pedir los flujos de vídeo, por orden de preferencia. Se usan
 ' los que entregan direcciones directas sin ejecutar el JavaScript del
-' reproductor ni generar PoToken (una Roku no puede hacer ninguna de las dos
-' cosas). Si el primero falla se prueba el siguiente.
+' reproductor (una Roku no puede). Cada fuente se comprueba antes de
+' reproducirla; si un cliente no da ninguna que funcione se prueba el siguiente.
 function CfgPlayerClients() as object
     return [
         {
@@ -35,6 +35,18 @@ function CfgPlayerClients() as object
             }
         }
         {
+            name: "IOS"
+            id: "5"
+            version: "21.26.4"
+            ua: "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+            extra: {
+                "deviceMake": "Apple"
+                "deviceModel": "iPhone16,2"
+                "osName": "iPhone"
+                "osVersion": "18.3.2.22D82"
+            }
+        }
+        {
             name: "ANDROID_VR"
             id: "28"
             version: "1.65.10"
@@ -45,6 +57,17 @@ function CfgPlayerClients() as object
                 "androidSdkVersion": 32
                 "osName": "Android"
                 "osVersion": "12L"
+            }
+        }
+        {
+            name: "ANDROID"
+            id: "3"
+            version: "21.26.364"
+            ua: "com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip"
+            extra: {
+                "androidSdkVersion": 30
+                "osName": "Android"
+                "osVersion": "11"
             }
         }
     ]
@@ -72,5 +95,5 @@ function CfgLimits() as object
 end function
 
 function CfgVersion() as string
-    return "0.1.0"
+    return "0.1.1"
 end function

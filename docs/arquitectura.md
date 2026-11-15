@@ -37,19 +37,19 @@ app/components/DashServerTask   servidor HTTP mínimo en 127.0.0.1
 |---|---|
 | Buscar | `POST youtubei/v1/search` como cliente `WEB`, con el filtro «solo vídeos» |
 | Vídeos de un canal | `POST youtubei/v1/browse` con la pestaña «Vídeos» |
-| Flujos de un vídeo | `POST youtubei/v1/player` como `VISIONOS` y, si falla, `ANDROID_VR` |
+| Flujos de un vídeo | `POST youtubei/v1/player` como `VISIONOS` y, si falla, `IOS`, `ANDROID_VR` y `ANDROID` |
 | Suscripciones | RSS público `feeds/videos.xml`, hasta 6 canales en paralelo |
 | SponsorBlock | `sponsor.ajay.app/api/skipSegments/<4 caracteres del SHA-256>` |
 
 **Lectura de respuestas.** En vez de seguir rutas fijas del JSON, `YtCollect` recorre toda la respuesta y recoge cualquier `videoRenderer`, `lockupViewModel` o equivalente y el testigo de continuación, estén donde estén. Un cambio de maquetación de YouTube no rompe la búsqueda mientras conserve esos bloques.
 
-**Por qué esos clientes.** Los clientes web de YouTube exigen ejecutar el JavaScript del reproductor (firma y parámetro `n`) y un PoToken generado en un navegador. Una Roku no puede hacer ninguna de las dos cosas. `VISIONOS` y `ANDROID_VR` entregan direcciones directas sin esos pasos; son los que yt-dlp usa cuando no dispone de JavaScript. Contrapartida: no sirven vídeos «para niños» y YouTube los restringe de vez en cuando.
+**Por qué esos clientes.** Los clientes web de YouTube exigen ejecutar el JavaScript del reproductor (firma y parámetro `n`) y un PoToken generado en un navegador. Una Roku no puede hacer ninguna de las dos cosas. Los clientes de aplicación (`VISIONOS`, `IOS`, `ANDROID_VR`, `ANDROID`) entregan direcciones directas sin JavaScript; `VISIONOS` es el que yt-dlp usa cuando no dispone de él. Contrapartida: YouTube exige PoToken a algunos según la temporada, y entonces rechaza la descarga con un 403. Por eso la app los prueba en cadena y comprueba cada dirección antes de usarla.
 
 **Suscripciones por RSS.** La pestaña «Vídeos» de un canal pesa cientos de KB; el RSS, unos pocos y trae la fecha exacta. Con Shorts ocultos se pide la lista `UULF…` del canal, que solo contiene vídeos normales.
 
 ## Reproducción
 
-`YtPlayer` devuelve una lista ordenada de fuentes y `PlayerView` las prueba una a una; si el nodo `Video` da error antes de empezar, pasa a la siguiente y, agotadas, al siguiente cliente.
+`YtPlayer` devuelve una lista ordenada de fuentes ya comprobadas (una petición `HEAD` a cada dirección; las que YouTube rechaza se descartan) y `PlayerView` las prueba una a una. Si el nodo `Video` da error, «termina» sin haber mostrado nada o no arranca en 30 s, pasa a la siguiente y, agotadas, al siguiente cliente. Si ninguna funciona, muestra qué se intentó.
 
 1. **DASH**: vídeo H.264 y audio AAC por separado, hasta la calidad elegida. Con dos opciones de la misma altura se prefiere la de 30 fps; del audio, la pista original (no doblada).
 2. **HLS**: la lista adaptativa de YouTube. Es la única fuente en los directos.

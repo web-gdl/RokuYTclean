@@ -16,7 +16,7 @@ sub init()
 
     ' Estado compartido con los hilos Task.
     m.dash = CreateObject("roSGNode", "DashServerTask")
-    m.global.addFields({ visitordata: "", dashserver: m.dash })
+    m.global.addFields({ visitordata: "", dashserver: m.dash, lastdiag: {} })
     m.dash.control = "run"
 
     m.home = pushView("HomeView", invalid)
@@ -87,6 +87,8 @@ sub perform(action as dynamic)
         showConfirmClear()
     else if act = "about"
         showAbout()
+    else if act = "diag"
+        showDiagnostics()
     else if act = "query"
         m.home.query = action.text
     else if act = "changed"
@@ -263,6 +265,22 @@ sub showAbout()
         "La tele habla directamente con YouTube; no hay ningún servidor de YT Clean. Con SponsorBlock activado, sponsor.ajay.app recibe solo 4 caracteres del hash del ID del vídeo."
         "Proyecto personal, sin afiliación con YouTube ni con Google."
     ]
+    dialog.buttons = ["Cerrar"]
+    openDialog(dialog, "onAboutButton")
+end sub
+
+sub showDiagnostics()
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "Diagnóstico de la última reproducción"
+    info = m.global.lastdiag
+    lines = []
+    if info <> invalid and info.lines <> invalid and info.lines.Count() > 0
+        lines.Push("Vídeo " + UStr(info.video) + " · YT Clean " + CfgVersion())
+        lines.Append(info.lines)
+    else
+        lines.Push("Todavía no se ha intentado reproducir ningún vídeo desde que se abrió la app.")
+    end if
+    dialog.message = lines
     dialog.buttons = ["Cerrar"]
     openDialog(dialog, "onAboutButton")
 end sub

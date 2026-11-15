@@ -327,9 +327,12 @@ end function
 '   dash: vídeo H.264 + audio AAC por separado (hasta la calidad elegida)
 '   hls:  lista adaptativa de YouTube (directos y, si la hay, también vídeos)
 '   mp4:  archivo único de 360p
+' Cada fuente se comprueba con una petición real antes de darla por buena: si
+' YouTube la rechaza (403) se descarta aquí, en vez de dejar al reproductor
+' esperando. `diag` resume lo ocurrido para la pantalla de diagnóstico.
 function YtPlayer(videoId as string, clientIndex as integer, visitor as string) as object
     client = CfgPlayerClients()[clientIndex]
-    result = { sources: [], error: "", title: "", author: "", channelid: "", duration: 0, live: false, client: client.name }
+    result = { sources: [], error: "", diag: "", title: "", author: "", channelid: "", duration: 0, live: false, client: client.name }
     body = {
         "videoId": videoId
         "contentCheckOk": true
@@ -339,6 +342,7 @@ function YtPlayer(videoId as string, clientIndex as integer, visitor as string) 
     response = YtPost("player", client, body, visitor)
     if response.error <> ""
         result.error = response.error
+        result.diag = client.name + ": " + response.error
         return result
     end if
     json = response.json
@@ -358,30 +362,94 @@ function YtPlayer(videoId as string, clientIndex as integer, visitor as string) 
         if reason = "" then reason = YtText(UFind(json["playabilityStatus"], "reason"))
         if reason = "" then reason = "YouTube no permite reproducir este vídeo (" + status + ")."
         result.error = reason
+        result.diag = client.name + ": " + status + " - " + UTruncate(reason, 70)
         return result
     end if
 
     streaming = json["streamingData"]
     if not UIsAA(streaming)
         result.error = "YouTube no devolvió ningún flujo para este vídeo."
+        result.diag = client.name + ": respuesta OK pero sin flujos"
         return result
     end if
 
-    quality = StoreSettings().quality
-    hls = UStr(streaming["hlsManifestUrl"])
-    if not result.live
-        mpd = DashBuild(streaming["adaptiveFormats"], quality, result.duration)
-        if mpd <> "" then result.sources.Push({ kind: "dash", mpd: mpd, url: "", ua: client.ua })
+    notes = []
+    adaptive = streaming["adaptiveFormats"]
+    total = 0
+    direct = 0
+    if UIsArray(adaptive)
+        total = adaptive.Count()
+        for each format in adaptive
+            if UIsAA(format)
+                if UIsStr(format["url"]) then direct = direct + 1
+            end if
+        end for
     end if
-    if hls <> "" then result.sources.Push({ kind: "hls", url: hls, mpd: "", ua: client.ua })
+    notes.Push("formatos " + direct.ToStr() + "/" + total.ToStr() + " con URL")
+
+    quality = StoreSettings().quality
+    probeHeaders = { "User-Agent": client.ua }
+
+    if not result.live
+        dash = DashBuild(adaptive, quality, result.duration)
+        if dash.xml <> ""
+            audioCode = HttpHead(dash.urls[0], probeHeaders, 8000)
+            videoCode = HttpHead(dash.urls[1], probeHeaders, 8000)
+            notes.Push("dash " + audioCode.ToStr() + "/" + videoCode.ToStr())
+            if YtCodeOk(audioCode) and YtCodeOk(videoCode)
+                result.sources.Push({ kind: "dash", mpd: dash.xml, url: "", ua: client.ua, client: client.name })
+            end if
+        else
+            notes.Push("dash no")
+        end if
+    end if
+
+    hls = UStr(streaming["hlsManifestUrl"])
+    if hls <> ""
+        hlsCode = YtProbeHls(hls, probeHeaders)
+        notes.Push("hls " + hlsCode)
+        if hlsCode.Instr("401") < 0 and hlsCode.Instr("403") < 0 and hlsCode.Instr("404") < 0 and hlsCode.Instr("410") < 0 and hlsCode <> "sin lista"
+            result.sources.Push({ kind: "hls", url: hls, mpd: "", ua: client.ua, client: client.name })
+        end if
+    else
+        notes.Push("hls no")
+    end if
+
     if not result.live
         muxed = YtMuxedUrl(streaming["formats"])
-        if muxed <> "" then result.sources.Push({ kind: "mp4", url: muxed, mpd: "", ua: client.ua })
+        if muxed <> ""
+            muxedCode = HttpHead(muxed, probeHeaders, 8000)
+            notes.Push("mp4 " + muxedCode.ToStr())
+            if YtCodeOk(muxedCode) then result.sources.Push({ kind: "mp4", url: muxed, mpd: "", ua: client.ua, client: client.name })
+        else
+            notes.Push("mp4 no")
+        end if
     end if
+
+    result.diag = client.name + ": " + UJoin(notes)
     if result.sources.Count() = 0
-        result.error = "Este vídeo no tiene ningún formato que la Roku pueda reproducir directamente."
+        result.error = "YouTube entregó el vídeo pero rechazó su descarga desde esta Roku."
     end if
     return result
+end function
+
+' Solo se descarta una fuente cuando YouTube la rechaza de forma explícita. Ante
+' cualquier otra respuesta (o ninguna) se deja que lo intente el reproductor.
+function YtCodeOk(code as integer) as boolean
+    return not (code = 401 or code = 403 or code = 404 or code = 410)
+end function
+
+' Comprueba una lista HLS: la principal y su primera variante. Devuelve "200"
+' si ambas responden, o el código (o motivo) del fallo como texto.
+function YtProbeHls(url as string, headers as object) as string
+    master = HttpRequest("GET", url, headers, "", 8000)
+    if master.code <> 200 then return master.code.ToStr()
+    if master.body.Instr("#EXTM3U") < 0 then return "sin lista"
+    variant = CreateObject("roRegex", "^(https?://\S+)\s*$", "m").Match(master.body)
+    if variant.Count() < 2 then return "200"
+    inner = HttpRequest("GET", variant[1], headers, "", 8000)
+    if inner.code <> 200 then return "variante " + inner.code.ToStr()
+    return "200"
 end function
 
 ' Dirección del MP4 con vídeo y audio juntos (normalmente 360p), o "".

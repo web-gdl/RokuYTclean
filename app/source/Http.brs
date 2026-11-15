@@ -32,6 +32,18 @@ function HttpRequest(method as string, url as string, headers as object, body as
     return { code: 0, body: "", error: "Tiempo de espera agotado" }
 end function
 
+' Código HTTP de una petición HEAD (0 si no hubo respuesta). Sirve para comprobar
+' una dirección de vídeo sin descargarla.
+function HttpHead(url as string, headers as object, timeoutMs as integer) as integer
+    port = CreateObject("roMessagePort")
+    xfer = HttpNew(url, headers, port)
+    if not xfer.AsyncHead() then return 0
+    msg = wait(timeoutMs, port)
+    if type(msg) = "roUrlEvent" then return msg.GetResponseCode()
+    xfer.AsyncCancel()
+    return 0
+end function
+
 ' Varios GET a la vez (hasta `parallel` simultáneos). Devuelve los cuerpos en el
 ' mismo orden que las URL; "" para los que fallen.
 function HttpGetMany(urls as object, headers as object, parallel as integer, timeoutMs as integer) as object
