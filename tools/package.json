@@ -1,0 +1,9 @@
+{
+  "name": "ytclean-roku-tools",
+  "private": true,
+  "description": "Herramientas de comprobación para YT Clean Roku (no forman parte de la app)",
+  "dependencies": {
+    "brighterscript": "^0.73.8",
+    "brs": "^0.45.0"
+  }
+}

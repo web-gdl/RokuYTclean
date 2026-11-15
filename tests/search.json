@@ -1,0 +1,27 @@
+{"responseContext":{"visitorData":"VISITOR"},
+ "contents":{"twoColumnSearchResultsRenderer":{"primaryContents":{"sectionListRenderer":{"contents":[
+  {"itemSectionRenderer":{"contents":[
+    {"videoRenderer":{"videoId":"AAAAAAAAAAa","title":{"runs":[{"text":"Primer "},{"text":"vídeo"}]},
+      "ownerText":{"runs":[{"text":"Canal Uno","navigationEndpoint":{"browseEndpoint":{"browseId":"UC1111111111111111111111"}}}]},
+      "lengthText":{"simpleText":"12:34"},"viewCountText":{"simpleText":"1.234.567 vistas"},"shortViewCountText":{"simpleText":"1,2 M de vistas"},
+      "publishedTimeText":{"simpleText":"hace 3 años"},
+      "thumbnailOverlays":[{"thumbnailOverlayTimeStatusRenderer":{"style":"DEFAULT","text":{"simpleText":"12:34"}}}]}},
+    {"videoRenderer":{"videoId":"aaaaaaaaaaA","title":{"simpleText":"Directo"},
+      "longBylineText":{"runs":[{"text":"Canal Dos","navigationEndpoint":{"browseEndpoint":{"browseId":"UC2222222222222222222222"}}}]},
+      "viewCountText":{"runs":[{"text":"300"},{"text":" mirando"}]},
+      "thumbnailOverlays":[{"thumbnailOverlayTimeStatusRenderer":{"style":"LIVE","text":{"runs":[{"text":"EN VIVO"}]}}}]}},
+    {"videoRenderer":{"videoId":"SHORT000001","title":{"simpleText":"Un short"},
+      "navigationEndpoint":{"reelWatchEndpoint":{"videoId":"SHORT000001"}},"lengthText":{"simpleText":"0:30"}}},
+    {"videoRenderer":{"videoId":"AAAAAAAAAAa","title":{"simpleText":"Duplicado"}}},
+    {"reelShelfRenderer":{"items":[{"shortsLockupViewModel":{"onTap":{"innertubeCommand":{"reelWatchEndpoint":{"videoId":"SHORT000002"}}},
+      "overlayMetadata":{"primaryText":{"content":"Otro short"},"secondaryText":{"content":"1 M de vistas"}}}}]}},
+    {"lockupViewModel":{"contentId":"LOCKUP00001","contentType":"LOCKUP_CONTENT_TYPE_VIDEO",
+      "contentImage":{"thumbnailViewModel":{"overlays":[{"thumbnailBottomOverlayViewModel":{"badges":[{"thumbnailBadgeViewModel":{"text":"3:21","badgeStyle":"THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"}}]}}]}},
+      "metadata":{"lockupMetadataViewModel":{"title":{"content":"Vídeo lockup"},
+        "metadata":{"contentMetadataViewModel":{"metadataRows":[
+          {"metadataParts":[{"text":{"content":"Canal Tres"}}]},
+          {"metadataParts":[{"text":{"content":"5 K vistas"}},{"text":{"content":"hace 2 días"}}]}]}}}}}},
+    {"lockupViewModel":{"contentId":"PLxxxx","contentType":"LOCKUP_CONTENT_TYPE_PLAYLIST","metadata":{"lockupMetadataViewModel":{"title":{"content":"Una lista"}}}}}
+  ]}},
+  {"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"TOKEN123","request":"CONTINUATION_REQUEST_TYPE_SEARCH"}}}}
+ ]}}}}}

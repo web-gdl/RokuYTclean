@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trabajo de red en segundo plano: búsqueda, canal, suscripciones, flujos y SponsorBlock. -->
+<component name="ApiTask" extends="Task">
+    <interface>
+        <field id="request" type="assocarray" />
+        <field id="result" type="assocarray" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Store.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Http.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Dash.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Innertube.brs" />
+    <script type="text/brightscript" uri="pkg:/components/ApiTask.brs" />
+</component>

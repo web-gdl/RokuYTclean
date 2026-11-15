@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reproductor: el de la Roku, sin el reproductor de YouTube ni sus anuncios. -->
+<component name="PlayerView" extends="Group">
+    <interface>
+        <field id="active" type="boolean" alwaysNotify="true" onChange="onActive" />
+        <field id="action" type="assocarray" alwaysNotify="true" />
+        <!-- { id, title, channel, channelid, dur } -->
+        <field id="item" type="assocarray" onChange="onItem" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Store.brs" />
+    <script type="text/brightscript" uri="pkg:/components/PlayerView.brs" />
+    <children>
+        <Rectangle width="1280" height="720" color="0x000000FF" />
+        <Video id="video" width="1280" height="720" />
+        <Group id="overlay">
+            <Rectangle width="1280" height="720" color="0x000000FF" />
+            <Label id="status" translation="[140,300]" width="1000" horizAlign="center" wrap="true" maxLines="6"
+                font="font:MediumSystemFont" color="0xF2F2F4FF" />
+        </Group>
+        <Group id="skip" translation="[880,40]" visible="false">
+            <Rectangle width="360" height="48" color="0x16171AE6" />
+            <Label id="skipText" translation="[14,0]" width="332" height="48" vertAlign="center"
+                font="font:SmallestSystemFont" color="0xFFFFFFFF" />
+        </Group>
+        <Timer id="skipTimer" duration="3" repeat="false" />
+    </children>
+</component>

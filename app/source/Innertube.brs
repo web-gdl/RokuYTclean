@@ -1,0 +1,435 @@
+' Acceso directo a YouTube (API InnerTube) desde la Roku: sin servidor intermedio,
+' sin clave de API y sin cuenta. Equivale a lo que hace NewPipeExtractor en la
+' app Android, reducido a lo que una Roku puede hacer.
+
+function YtLocale() as object
+    info = CreateObject("roDeviceInfo")
+    language = "es"
+    locale = info.GetCurrentLocale()
+    if UIsStr(locale) and locale.Len() >= 2 then language = LCase(locale.Left(2))
+    country = StoreSettings().region
+    if country = "" then country = info.GetUserCountryCode()
+    if not UIsStr(country) or country.Len() <> 2 then country = "US"
+    return { hl: language, gl: UCase(country) }
+end function
+
+function YtContext(client as object, visitor as string) as object
+    locale = YtLocale()
+    data = {
+        "clientName": client.name
+        "clientVersion": client.version
+        "hl": locale.hl
+        "gl": locale.gl
+    }
+    if client.name <> "WEB" then data["userAgent"] = client.ua
+    for each key in client.extra
+        data[key] = client.extra[key]
+    end for
+    if visitor <> "" then data["visitorData"] = visitor
+    return { "client": data }
+end function
+
+function YtHeaders(client as object, visitor as string) as object
+    headers = {
+        "Content-Type": "application/json"
+        "User-Agent": client.ua
+        "X-YouTube-Client-Name": client.id
+        "X-YouTube-Client-Version": client.version
+        "Origin": "https://www.youtube.com"
+    }
+    if visitor <> "" then headers["X-Goog-Visitor-Id"] = visitor
+    return headers
+end function
+
+' POST a un punto de InnerTube. Devuelve { json, error }.
+function YtPost(endpoint as string, client as object, body as object, visitor as string) as object
+    body["context"] = YtContext(client, visitor)
+    url = "https://www.youtube.com/youtubei/v1/" + endpoint + "?prettyPrint=false"
+    response = HttpRequest("POST", url, YtHeaders(client, visitor), FormatJson(body), 20000)
+    if response.code = 0 then return { json: invalid, error: "No hay conexión con YouTube. Revisa la red de la Roku." }
+    json = ParseJson(response.body)
+    if response.code <> 200 or not UIsAA(json)
+        return { json: invalid, error: "YouTube respondió con el error " + response.code.ToStr() + "." }
+    end if
+    return { json: json, error: "" }
+end function
+
+' --- Listas de vídeos -------------------------------------------------------
+
+function YtText(node as dynamic) as string
+    if UIsStr(node) then return node
+    if not UIsAA(node) then return ""
+    if UIsStr(node["simpleText"]) then return node["simpleText"]
+    if UIsStr(node["content"]) then return node["content"]
+    runs = node["runs"]
+    out = ""
+    if UIsArray(runs)
+        for each piece in runs
+            if UIsAA(piece) and UIsStr(piece["text"]) then out = out + piece["text"]
+        end for
+    end if
+    return out
+end function
+
+function YtNewItem(id as string) as object
+    return { id: id, title: "", channel: "", channelid: "", dur: "", views: "", when: "", live: false, short: false }
+end function
+
+' videoRenderer, gridVideoRenderer, compactVideoRenderer y playlistVideoRenderer.
+function YtItemFromRenderer(renderer as dynamic) as dynamic
+    if not UIsAA(renderer) or not UIsStr(renderer["videoId"]) then return invalid
+    item = YtNewItem(renderer["videoId"])
+    item.title = YtText(renderer["title"])
+    for each key in ["ownerText", "longBylineText", "shortBylineText"]
+        if item.channel = "" and renderer[key] <> invalid
+            item.channel = YtText(renderer[key])
+            item.channelid = UStr(UDig(renderer[key], ["runs", "0", "navigationEndpoint", "browseEndpoint", "browseId"]))
+        end if
+    end for
+    item.dur = YtText(renderer["lengthText"])
+    item.views = YtText(renderer["shortViewCountText"])
+    if item.views = "" then item.views = YtText(renderer["viewCountText"])
+    item.when = YtText(renderer["publishedTimeText"])
+    overlays = renderer["thumbnailOverlays"]
+    if UIsArray(overlays)
+        for each overlay in overlays
+            style = UStr(UDig(overlay, ["thumbnailOverlayTimeStatusRenderer", "style"]))
+            if style = "LIVE" then item.live = true
+            if style = "SHORTS" then item.short = true
+            if item.dur = "" and style = "DEFAULT"
+                item.dur = YtText(UDig(overlay, ["thumbnailOverlayTimeStatusRenderer", "text"]))
+            end if
+        end for
+    end if
+    if UDig(renderer, ["navigationEndpoint", "reelWatchEndpoint"]) <> invalid then item.short = true
+    if item.live then item.dur = ""
+    return item
+end function
+
+' lockupViewModel: el formato nuevo de tarjetas que YouTube va introduciendo.
+function YtItemFromLockup(model as dynamic) as dynamic
+    if not UIsAA(model) or not UIsStr(model["contentId"]) then return invalid
+    if UStr(model["contentType"]) <> "LOCKUP_CONTENT_TYPE_VIDEO" then return invalid
+    item = YtNewItem(model["contentId"])
+    meta = UDig(model, ["metadata", "lockupMetadataViewModel"])
+    item.title = YtText(UDig(meta, ["title"]))
+    rows = UDig(meta, ["metadata", "contentMetadataViewModel", "metadataRows"])
+    if UIsArray(rows)
+        for i = 0 to rows.Count() - 1
+            parts = UDig(rows[i], ["metadataParts"])
+            if UIsArray(parts)
+                texts = []
+                for each part in parts
+                    texts.Push(YtText(UDig(part, ["text"])))
+                end for
+                if i = 0 and texts.Count() > 0
+                    item.channel = texts[0]
+                else if i = 1
+                    if texts.Count() > 0 then item.views = texts[0]
+                    if texts.Count() > 1 then item.when = texts[1]
+                end if
+            end if
+        end for
+    end if
+    item.channelid = UStr(UFind(meta, "browseId"))
+    if item.channelid.Left(2) <> "UC" then item.channelid = ""
+    badge = UFind(model["contentImage"], "thumbnailBadgeViewModel")
+    if UIsAA(badge)
+        text = UStr(badge["text"])
+        if CreateObject("roRegex", "^[0-9:]+$", "").IsMatch(text)
+            item.dur = text
+        else if UStr(badge["badgeStyle"]).Instr("LIVE") >= 0
+            item.live = true
+        end if
+    end if
+    return item
+end function
+
+function YtItemFromShort(model as dynamic) as dynamic
+    id = UFind(UDig(model, ["onTap"]), "videoId")
+    if not UIsStr(id) then id = UDig(model, ["videoId"])
+    if not UIsStr(id) then return invalid
+    item = YtNewItem(id)
+    item.title = YtText(UDig(model, ["overlayMetadata", "primaryText"]))
+    if item.title = "" then item.title = YtText(UDig(model, ["headline"]))
+    item.views = YtText(UDig(model, ["overlayMetadata", "secondaryText"]))
+    item.short = true
+    return item
+end function
+
+' Recorre toda la respuesta y recoge los vídeos y el testigo de la página
+' siguiente, estén donde estén. Así un cambio de maquetación de YouTube no
+' rompe la búsqueda mientras conserve los mismos bloques.
+sub YtCollect(node as dynamic, out as object)
+    if UIsAA(node)
+        for each key in node
+            child = node[key]
+            item = invalid
+            handled = true
+            if key = "videoRenderer" or key = "gridVideoRenderer" or key = "compactVideoRenderer" or key = "playlistVideoRenderer"
+                item = YtItemFromRenderer(child)
+            else if key = "lockupViewModel"
+                item = YtItemFromLockup(child)
+            else if key = "shortsLockupViewModel" or key = "reelItemRenderer"
+                item = YtItemFromShort(child)
+            else if key = "continuationItemRenderer"
+                token = UDig(child, ["continuationEndpoint", "continuationCommand", "token"])
+                if UIsStr(token) then out.cont = token
+            else
+                handled = false
+            end if
+            if item <> invalid and item.title <> "" and not out.seen.DoesExist(item.id)
+                out.seen[item.id] = true
+                out.items.Push(item)
+            end if
+            if not handled and (UIsAA(child) or UIsArray(child)) then YtCollect(child, out)
+        end for
+    else if UIsArray(node)
+        for each child in node
+            if UIsAA(child) or UIsArray(child) then YtCollect(child, out)
+        end for
+    end if
+end sub
+
+function YtListResult(json as dynamic, hideShorts as boolean) as object
+    out = { items: [], cont: "", seen: {} }
+    out.seen.SetModeCaseSensitive()
+    YtCollect(json, out)
+    items = []
+    for each item in out.items
+        if not (hideShorts and item.short) then items.Push(item)
+    end for
+    return { items: items, cont: out.cont, error: "" }
+end function
+
+' Búsqueda de vídeos (solo al enviar; sin tendencias ni recomendaciones).
+function YtSearch(query as string, cont as string, visitor as string) as object
+    if cont <> ""
+        body = { "continuation": cont }
+    else
+        ' params = filtro «solo vídeos».
+        body = { "query": query, "params": "EgIQAQ%3D%3D" }
+    end if
+    response = YtPost("search", CfgWebClient(), body, visitor)
+    if response.error <> "" then return { items: [], cont: "", error: response.error }
+    result = YtListResult(response.json, not StoreSettings().shorts)
+    result.visitor = UStr(UDig(response.json, ["responseContext", "visitorData"]))
+    return result
+end function
+
+' Pestaña «Vídeos» de un canal (no incluye Shorts ni directos pasados).
+function YtChannel(channelId as string, name as string, cont as string, visitor as string) as object
+    if cont <> ""
+        body = { "continuation": cont }
+    else
+        body = { "browseId": channelId, "params": "EgZ2aWRlb3PyBgQKAjoA" }
+    end if
+    response = YtPost("browse", CfgWebClient(), body, visitor)
+    if response.error <> "" then return { items: [], cont: "", error: response.error }
+    result = YtListResult(response.json, not StoreSettings().shorts)
+    title = UStr(UDig(response.json, ["metadata", "channelMetadataRenderer", "title"]))
+    if title = "" then title = name
+    for each item in result.items
+        if item.channel = "" then item.channel = title
+        if item.channelid = "" then item.channelid = channelId
+    end for
+    result.name = title
+    return result
+end function
+
+' --- Suscripciones ----------------------------------------------------------
+
+' Vídeos de un RSS de canal de YouTube.
+function YtParseFeed(xml as string, nowSeconds as integer) as object
+    items = []
+    entries = xml.Split("<entry>")
+    idRegex = CreateObject("roRegex", "<yt:videoId>([^<]+)</yt:videoId>", "")
+    titleRegex = CreateObject("roRegex", "<title>([^<]*)</title>", "")
+    dateRegex = CreateObject("roRegex", "<published>([^<]+)</published>", "")
+    nameRegex = CreateObject("roRegex", "<name>([^<]*)</name>", "")
+    channelRegex = CreateObject("roRegex", "<yt:channelId>([^<]+)</yt:channelId>", "")
+    for i = 1 to entries.Count() - 1
+        entry = entries[i]
+        id = idRegex.Match(entry)
+        title = titleRegex.Match(entry)
+        if id.Count() > 1 and title.Count() > 1
+            item = YtNewItem(id[1])
+            item.title = UXmlUnescape(title[1])
+            name = nameRegex.Match(entry)
+            if name.Count() > 1 then item.channel = UXmlUnescape(name[1])
+            channel = channelRegex.Match(entry)
+            if channel.Count() > 1 then item.channelid = channel[1]
+            date = dateRegex.Match(entry)
+            item.sortkey = ""
+            if date.Count() > 1
+                item.sortkey = date[1]
+                item.when = UAgo(date[1], nowSeconds)
+            end if
+            if entry.Instr("/shorts/") >= 0 then item.short = true
+            items.Push(item)
+        end if
+    end for
+    return items
+end function
+
+' Novedades de los canales seguidos, de más reciente a más antigua. Usa los RSS
+' públicos de YouTube: son pequeños y traen la fecha exacta.
+function YtSubscriptions(channels as object) as object
+    if channels.Count() = 0 then return { items: [], cont: "", error: "" }
+    hideShorts = not StoreSettings().shorts
+    urls = []
+    for each channel in channels
+        id = UStr(channel.id)
+        if hideShorts and id.Left(2) = "UC"
+            ' La lista UULF de un canal contiene solo sus vídeos normales (sin Shorts ni directos).
+            urls.Push("https://www.youtube.com/feeds/videos.xml?playlist_id=UULF" + id.Mid(2))
+        else
+            urls.Push("https://www.youtube.com/feeds/videos.xml?channel_id=" + id)
+        end if
+    end for
+    bodies = HttpGetMany(urls, { "User-Agent": CfgWebClient().ua }, 6, 25000)
+    now = CreateObject("roDateTime").AsSeconds()
+    all = []
+    failed = 0
+    for i = 0 to bodies.Count() - 1
+        if bodies[i] = ""
+            failed = failed + 1
+        else
+            items = YtParseFeed(bodies[i], now)
+            count = 0
+            for each item in items
+                if count < 10 and not (hideShorts and item.short)
+                    if item.channelid = "" then item.channelid = UStr(channels[i].id)
+                    if item.channel = "" then item.channel = UStr(channels[i].name)
+                    all.Push(item)
+                    count = count + 1
+                end if
+            end for
+        end if
+    end for
+    all.SortBy("sortkey", "r")
+    while all.Count() > 150
+        all.Pop()
+    end while
+    message = ""
+    if all.Count() = 0 and failed > 0 then message = "No se pudieron cargar las novedades. Revisa la red de la Roku."
+    return { items: all, cont: "", error: message }
+end function
+
+' --- Reproducción -----------------------------------------------------------
+
+function YtPlayerClientCount() as integer
+    return CfgPlayerClients().Count()
+end function
+
+' Pide los flujos de un vídeo con el cliente indicado y devuelve las fuentes
+' que la Roku puede reproducir, por orden de preferencia:
+'   dash: vídeo H.264 + audio AAC por separado (hasta la calidad elegida)
+'   hls:  lista adaptativa de YouTube (directos y, si la hay, también vídeos)
+'   mp4:  archivo único de 360p
+function YtPlayer(videoId as string, clientIndex as integer, visitor as string) as object
+    client = CfgPlayerClients()[clientIndex]
+    result = { sources: [], error: "", title: "", author: "", channelid: "", duration: 0, live: false, client: client.name }
+    body = {
+        "videoId": videoId
+        "contentCheckOk": true
+        "racyCheckOk": true
+        "playbackContext": { "contentPlaybackContext": { "html5Preference": "HTML5_PREF_WANTS" } }
+    }
+    response = YtPost("player", client, body, visitor)
+    if response.error <> ""
+        result.error = response.error
+        return result
+    end if
+    json = response.json
+
+    details = json["videoDetails"]
+    if UIsAA(details)
+        result.title = UStr(details["title"])
+        result.author = UStr(details["author"])
+        result.channelid = UStr(details["channelId"])
+        result.duration = UInt(details["lengthSeconds"])
+        if UTrue(details["isLive"]) then result.live = true
+    end if
+
+    status = UStr(UDig(json, ["playabilityStatus", "status"]))
+    if status <> "OK"
+        reason = UStr(UDig(json, ["playabilityStatus", "reason"]))
+        if reason = "" then reason = YtText(UFind(json["playabilityStatus"], "reason"))
+        if reason = "" then reason = "YouTube no permite reproducir este vídeo (" + status + ")."
+        result.error = reason
+        return result
+    end if
+
+    streaming = json["streamingData"]
+    if not UIsAA(streaming)
+        result.error = "YouTube no devolvió ningún flujo para este vídeo."
+        return result
+    end if
+
+    quality = StoreSettings().quality
+    hls = UStr(streaming["hlsManifestUrl"])
+    if not result.live
+        mpd = DashBuild(streaming["adaptiveFormats"], quality, result.duration)
+        if mpd <> "" then result.sources.Push({ kind: "dash", mpd: mpd, url: "", ua: client.ua })
+    end if
+    if hls <> "" then result.sources.Push({ kind: "hls", url: hls, mpd: "", ua: client.ua })
+    if not result.live
+        muxed = YtMuxedUrl(streaming["formats"])
+        if muxed <> "" then result.sources.Push({ kind: "mp4", url: muxed, mpd: "", ua: client.ua })
+    end if
+    if result.sources.Count() = 0
+        result.error = "Este vídeo no tiene ningún formato que la Roku pueda reproducir directamente."
+    end if
+    return result
+end function
+
+' Dirección del MP4 con vídeo y audio juntos (normalmente 360p), o "".
+function YtMuxedUrl(formats as dynamic) as string
+    if not UIsArray(formats) then return ""
+    best = ""
+    bestHeight = 0
+    for each format in formats
+        if UIsAA(format) and UIsStr(format["url"]) and UStr(format["mimeType"]).Left(9) = "video/mp4"
+            height = UInt(format["height"])
+            if best = "" or (height > bestHeight and height <= 720)
+                best = format["url"]
+                bestHeight = height
+            end if
+        end if
+    end for
+    return best
+end function
+
+' --- SponsorBlock -----------------------------------------------------------
+
+' Tramos a saltar, en segundos. Por privacidad se consulta por prefijo de hash:
+' solo salen los 4 primeros caracteres del SHA-256 del ID del vídeo.
+function YtSponsorSegments(videoId as string) as object
+    bytes = CreateObject("roByteArray")
+    bytes.FromAsciiString(videoId)
+    digest = CreateObject("roEVPDigest")
+    digest.Setup("sha256")
+    prefix = digest.Process(bytes).Left(4)
+    categories = FormatJson(CfgSponsorCategories()).EncodeUriComponent()
+    url = "https://sponsor.ajay.app/api/skipSegments/" + prefix + "?categories=" + categories + "&actionType=skip"
+    response = HttpRequest("GET", url, { "User-Agent": "YTClean" }, "", 8000)
+    segments = []
+    if response.code <> 200 then return segments
+    json = ParseJson(response.body)
+    if not UIsArray(json) then return segments
+    for each video in json
+        if UIsAA(video) and UStr(video["videoID"]) = videoId and UIsArray(video["segments"])
+            for each entry in video["segments"]
+                range = UDig(entry, ["segment"])
+                if UIsArray(range) and range.Count() >= 2
+                    first = range[0]
+                    last = range[1]
+                    if last - first >= 1 then segments.Push({ first: first, last: last, category: UStr(entry["category"]) })
+                end if
+            end for
+        end if
+    end for
+    segments.SortBy("first")
+    return segments
+end function

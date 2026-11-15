@@ -1,0 +1,130 @@
+sub init()
+    m.heading = m.top.findNode("heading")
+    m.grid = m.top.findNode("grid")
+    m.status = m.top.findNode("status")
+    m.reqid = 0
+    m.cont = ""
+    m.loading = false
+    m.task = invalid
+    m.seen = {}
+    m.grid.observeField("itemSelected", "onItemSelected")
+    m.grid.observeField("itemFocused", "onItemFocused")
+end sub
+
+sub onHeading()
+    m.heading.text = m.top.heading
+end sub
+
+sub onActive()
+    if m.top.active then m.grid.setFocus(true)
+end sub
+
+sub onFeed()
+    feed = m.top.feed
+    m.reqid = m.reqid + 1
+    m.cont = ""
+    m.loading = false
+    m.seen = {}
+    m.seen.SetModeCaseSensitive()
+    m.grid.content = CreateObject("roSGNode", "ContentNode")
+    m.top.count = 0
+
+    kind = feed.kind
+    if kind = "saved" or kind = "history"
+        appendItems(StoreRead(kind, []))
+        if m.top.count = 0 then m.status.text = m.top.emptytext else m.status.text = ""
+    else if kind = "search" or kind = "channel" or kind = "subs"
+        loadPage("")
+    else
+        m.status.text = m.top.emptytext
+    end if
+end sub
+
+sub loadPage(cont as string)
+    m.loading = true
+    if m.top.count = 0 then m.status.text = "Cargando..."
+    request = {}
+    request.Append(m.top.feed)
+    request.op = m.top.feed.kind
+    request.cont = cont
+    request.reqid = m.reqid
+    m.task = CreateObject("roSGNode", "ApiTask")
+    m.task.observeField("result", "onResult")
+    m.task.request = request
+    m.task.control = "run"
+end sub
+
+sub onResult(event as object)
+    result = event.getData()
+    if result = invalid or result.reqid <> m.reqid then return
+    m.loading = false
+    m.cont = ""
+    if result.cont <> invalid then m.cont = result.cont
+    if result.items <> invalid then appendItems(result.items)
+    message = ""
+    if result.error <> invalid then message = result.error
+    if m.top.count > 0
+        m.status.text = ""
+        if message <> "" then m.top.action = { act: "toast", text: message }
+    else if message <> ""
+        m.status.text = message
+    else
+        m.status.text = m.top.emptytext
+    end if
+end sub
+
+sub appendItems(items as object)
+    content = m.grid.content
+    for each item in items
+        if item.id <> invalid and not m.seen.DoesExist(item.id)
+            m.seen[item.id] = true
+            entry = {
+                id: item.id
+                title: UStr(item.title)
+                channel: UStr(item.channel)
+                channelid: UStr(item.channelid)
+                dur: UStr(item.dur)
+                live: UTrue(item.live)
+                meta: UJoin([UStr(item.views), UStr(item.when)])
+            }
+            node = content.createChild("ContentNode")
+            node.title = entry.title
+            node.hdposterurl = UThumb(entry.id)
+            node.addFields({ item: entry })
+        end if
+    end for
+    m.top.count = content.getChildCount()
+end sub
+
+function focusedItem() as dynamic
+    content = m.grid.content
+    if content = invalid then return invalid
+    node = content.getChild(m.grid.itemFocused)
+    if node = invalid then return invalid
+    return node.item
+end function
+
+sub onItemSelected()
+    node = m.grid.content.getChild(m.grid.itemSelected)
+    if node <> invalid then m.top.action = { act: "play", item: node.item }
+end sub
+
+' Al acercarse al final se pide la página siguiente.
+sub onItemFocused()
+    if m.loading or m.cont = "" then return
+    if m.grid.itemFocused >= m.top.count - 6 then loadPage(m.cont)
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "options"
+        item = focusedItem()
+        if item <> invalid then m.top.action = { act: "options", item: item }
+        return true
+    else if key = "play"
+        item = focusedItem()
+        if item <> invalid then m.top.action = { act: "play", item: item }
+        return true
+    end if
+    return false
+end function

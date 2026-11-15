@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vídeos de un canal. -->
+<component name="ChannelView" extends="Group">
+    <interface>
+        <field id="active" type="boolean" alwaysNotify="true" onChange="onActive" />
+        <field id="action" type="assocarray" alwaysNotify="true" />
+        <!-- { id, name } -->
+        <field id="channel" type="assocarray" onChange="onChannel" />
+        <field id="refresh" type="boolean" alwaysNotify="true" onChange="onRefresh" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Store.brs" />
+    <script type="text/brightscript" uri="pkg:/components/ChannelView.brs" />
+    <children>
+        <VideoGrid id="grid" translation="[150,40]" />
+        <Label id="state" translation="[150,676]" width="980" font="font:SmallestSystemFont" color="0x8A8D96FF" />
+    </children>
+</component>

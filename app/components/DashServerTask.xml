@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Servidor HTTP mínimo en la propia Roku (solo 127.0.0.1): entrega al reproductor
+     el manifiesto DASH generado, porque la Roku no reproduce DASH desde un archivo local. -->
+<component name="DashServerTask" extends="Task">
+    <interface>
+        <field id="manifest" type="string" value="" />
+        <field id="port" type="integer" value="0" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/DashServerTask.brs" />
+</component>

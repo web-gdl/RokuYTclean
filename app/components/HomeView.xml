@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pantalla principal: menú a la izquierda y contenido a la derecha. -->
+<component name="HomeView" extends="Group">
+    <interface>
+        <field id="active" type="boolean" alwaysNotify="true" onChange="onActive" />
+        <field id="action" type="assocarray" alwaysNotify="true" />
+        <!-- Nueva búsqueda: carga los resultados y lleva el foco a ellos. -->
+        <field id="query" type="string" alwaysNotify="true" onChange="onQuery" />
+        <!-- Cambiaron los datos guardados: se recarga la lista visible. -->
+        <field id="refresh" type="boolean" alwaysNotify="true" onChange="onRefresh" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Store.brs" />
+    <script type="text/brightscript" uri="pkg:/components/HomeView.brs" />
+    <children>
+        <Rectangle width="250" height="720" color="0x16171AFF" />
+        <Poster translation="[36,44]" width="52" height="34" uri="pkg:/images/logo.png" />
+        <Label translation="[100,44]" height="34" vertAlign="center" text="YT Clean" font="font:MediumBoldSystemFont" color="0xF2F2F4FF" />
+        <LabelList id="menu" translation="[24,120]" itemSize="[202,54]" itemSpacing="[0,6]" numRows="5"
+            textHorizAlign="left" color="0xB4B6BEFF" focusedColor="0xFFFFFFFF" focusBitmapBlendColor="0x2B5FD9FF"
+            focusFootprintBlendColor="0x2A2C33FF" font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
+        <Label id="hint" translation="[24,640]" width="202" wrap="true" font="font:SmallestSystemFont" color="0x8A8D96FF"
+            text="OK: reproducir&#10;*: más acciones" />
+
+        <VideoGrid id="searchGrid" translation="[290,40]" visible="false" />
+        <VideoGrid id="subsGrid" translation="[290,40]" visible="false" />
+        <VideoGrid id="localGrid" translation="[290,40]" visible="false" />
+
+        <Group id="settingsPanel" translation="[290,40]" visible="false">
+            <Label text="Ajustes" width="940" font="font:LargeBoldSystemFont" color="0xF2F2F4FF" />
+            <LabelList id="settings" translation="[0,64]" itemSize="[760,52]" itemSpacing="[0,6]" numRows="7"
+                textHorizAlign="left" color="0xD6D8DEFF" focusedColor="0xFFFFFFFF" focusBitmapBlendColor="0x2B5FD9FF"
+                font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
+            <Label id="settingsNote" translation="[0,500]" width="900" wrap="true" font="font:SmallestSystemFont" color="0x8A8D96FF" />
+        </Group>
+    </children>
+</component>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Escena raíz: pila de pantallas, diálogos, avisos y enlaces directos. -->
+<component name="MainScene" extends="Scene">
+    <interface>
+        <!-- { id } de un vídeo que hay que reproducir (enlace directo por ECP). -->
+        <field id="deeplink" type="assocarray" alwaysNotify="true" onChange="onDeepLink" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Store.brs" />
+    <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
+    <children>
+        <Group id="views" />
+        <Group id="toast" translation="[340,628]" visible="false">
+            <Rectangle width="600" height="56" color="0x2A2C33F2" />
+            <Label id="toastText" translation="[16,0]" width="568" height="56" horizAlign="center" vertAlign="center"
+                font="font:SmallestSystemFont" color="0xFFFFFFFF" />
+        </Group>
+        <Timer id="toastTimer" duration="3" repeat="false" />
+    </children>
+</component>
