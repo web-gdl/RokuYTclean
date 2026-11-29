@@ -89,9 +89,10 @@ function CfgSponsorLabel(category as string) as string
     return category
 end function
 
-' Límites de lo que se guarda: el registro de una app Roku admite 16 KB en total.
+' Límites de lo que se guarda. El registro de una app Roku admite 16 KB en total;
+' `bytes` deja margen para lo que la Roku añade por cada clave.
 function CfgLimits() as object
-    return { saved: 40, subs: 40, history: 15 }
+    return { saved: 40, subs: 40, history: 15, searches: 20, bytes: 15500 }
 end function
 
 function CfgVersion() as string

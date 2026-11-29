@@ -5,7 +5,7 @@ set -e
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT=/tmp/ytclean-brs
 rm -rf "$OUT" && mkdir -p "$OUT/source" "$OUT/tests"
-cp "$HERE"/app/source/Config.brs "$HERE"/app/source/Util.brs "$HERE"/app/source/Http.brs "$HERE"/app/source/Dash.brs "$HERE"/app/source/Innertube.brs "$OUT/source/"
+cp "$HERE"/app/source/Config.brs "$HERE"/app/source/Util.brs "$HERE"/app/source/Search.brs "$HERE"/app/source/Http.brs "$HERE"/app/source/Dash.brs "$HERE"/app/source/Innertube.brs "$OUT/source/"
 cp "$HERE"/tests/*.json "$HERE"/tests/*.txt "$HERE"/tests/test.brs "$OUT/tests/"
 python3 - "$HERE/app/source/Store.brs" "$OUT/source/Store.brs" <<'PY'
 import re, sys
@@ -14,26 +14,28 @@ def swap(name, body):
     global s
     s, n = re.subn(r"(?ms)^(function|sub) %s\(.*?^end (function|sub)\n" % name, body, s)
     assert n == 1, name
-swap("StoreRead", '''function StoreRead(key as string, fallback as dynamic) as dynamic
+swap("StoreRawRead", '''function StoreRawRead(key as string) as string
     reg = GetGlobalAA().reg
-    if reg = invalid then return fallback
-    if reg[key] = invalid then return fallback
-    return ParseJson(reg[key])
+    if reg = invalid or reg[key] = invalid then return ""
+    return reg[key]
 end function
 ''')
-swap("StoreWrite", '''function StoreWrite(key as string, value as dynamic) as boolean
+swap("StoreRawWrite", '''function StoreRawWrite(key as string, text as string) as boolean
     if GetGlobalAA().reg = invalid then GetGlobalAA().reg = {}
-    GetGlobalAA().reg[key] = FormatJson(value)
+    GetGlobalAA().reg[key] = text
     return true
 end function
 ''')
-swap("StoreClearAll", '''sub StoreClearAll()
-    GetGlobalAA().reg = {}
+swap("StoreRawDelete", '''sub StoreRawDelete(keys as object)
+    if GetGlobalAA().reg = invalid then GetGlobalAA().reg = {}
+    for each key in keys
+        GetGlobalAA().reg.Delete(key)
+    end for
 end sub
 ''')
 open(sys.argv[2], "w").write(s)
 PY
 cd "$OUT"
-"$HERE"/tools/node_modules/.bin/brs --root "$OUT" source/Config.brs source/Util.brs source/Store.brs source/Http.brs source/Dash.brs source/Innertube.brs tests/test.brs > "$OUT/salida.txt" 2>&1 || true
+"$HERE"/tools/node_modules/.bin/brs --root "$OUT" source/Config.brs source/Util.brs source/Search.brs source/Store.brs source/Http.brs source/Dash.brs source/Innertube.brs tests/test.brs > "$OUT/salida.txt" 2>&1 || true
 grep -E "^(FAIL|FAILED|ALL OK)|\.brs\(" "$OUT/salida.txt" || true
 grep -q "^ALL OK" "$OUT/salida.txt" || { echo "Las pruebas no han pasado (salida completa en $OUT/salida.txt)"; exit 1; }

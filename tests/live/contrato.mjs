@@ -15,11 +15,26 @@ const OUT = new URL('./out/', import.meta.url);
 mkdirSync(OUT, { recursive: true });
 
 const results = [];
+// GitHub muestra como mucho 10 anotaciones de cada nivel por paso: aquí solo los
+// fallos; el informe completo y las muestras van al final en anotaciones largas.
+const esc = (t) => String(t).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 function record(name, ok, detail, required = true) {
   results.push({ name, ok, detail, required });
-  const level = ok ? 'notice' : required ? 'error' : 'warning';
-  console.log(`::${level} title=${name}::${ok ? 'OK' : 'FALLO'} · ${detail}`.slice(0, 900));
+  if (!ok) console.log(`::${required ? 'error' : 'warning'} title=${name}::${esc('FALLO · ' + detail).slice(0, 4000)}`);
 }
+// Muestras reducidas de cada tipo de bloque, para las pruebas del analizador de la app.
+const samples = {};
+function slim(node, depth = 0) {
+  if (Array.isArray(node)) return node.slice(0, 2).map((x) => slim(x, depth + 1));
+  if (!node || typeof node !== 'object') return node;
+  const out = {};
+  for (const [k, v] of Object.entries(node)) {
+    if (/^(trackingParams|loggingDirectives|accessibility|accessibilityData|accessibilityText|clickTrackingParams|commandMetadata|webCommandMetadata|menu|rendererContext|searchVideoResultEntityKey|inlinePlaybackEndpoint|expandableMetadata|avatar)$/.test(k)) continue;
+    out[k] = depth > 14 ? '…' : slim(v, depth + 1);
+  }
+  return out;
+}
+function sample(kind, node) { if (!samples[kind]) samples[kind] = slim(node); }
 
 async function search(query, p, hl = 'en', gl = 'US', continuation) {
   const body = { context: { client: { clientName: 'WEB', clientVersion: version, hl, gl } } };
@@ -41,6 +56,10 @@ function collect(json) {
     if (Array.isArray(node)) return node.forEach(walk);
     if (!node || typeof node !== 'object') return;
     for (const [k, v] of Object.entries(node)) {
+      if (['videoRenderer', 'channelRenderer', 'playlistRenderer', 'lockupViewModel', 'shortsLockupViewModel', 'reelItemRenderer'].includes(k)) {
+        const variant = k === 'lockupViewModel' ? `lockup_${v.contentType}` : k === 'videoRenderer' && JSON.stringify(v.badges || v.thumbnailOverlays || '').includes('LIVE') ? 'videoRenderer_live' : k;
+        sample(variant, { [k]: v });
+      }
       if (k === 'videoRenderer' && v.videoId) {
         const live = (v.badges || []).some((b) => /LIVE/.test(JSON.stringify(b))) || (v.thumbnailOverlays || []).some((o) => o.thumbnailOverlayTimeStatusRenderer?.style === 'LIVE');
         items.push({ kind: 'video', id: v.videoId, title: text(v.title), when: text(v.publishedTimeText), views: text(v.viewCountText), len: text(v.lengthText), live });
@@ -88,9 +107,12 @@ const vids = (r) => r.items.filter((i) => i.kind === 'video' && !i.live);
 const base = await run('base', 'cooking');
 if (base) {
   record('base', vids(base).length >= 5, `${vids(base).length} vídeos, ${base.items.length} elementos; tipos: ${[...new Set(base.items.map((i) => i.kind))].join(',')}; continuación: ${base.cont ? 'sí' : 'no'}`);
+  // ¿YouTube da los mismos resultados si se repite la petición? Si no, comparar formas no sirve.
+  const again = collect(await search('cooking', params.base));
   const raw = collect(await search('cooking', params.base.replace(/%3D/g, '=')));
-  const same = vids(raw).slice(0, 5).map((i) => i.id).join() === vids(base).slice(0, 5).map((i) => i.id).join();
-  record('params_forma', same, `«%3D» y «=» dan ${same ? 'los mismos' : 'distintos'} 5 primeros vídeos`, false);
+  const ids = (r) => new Set(vids(r).slice(0, 10).map((i) => i.id));
+  const overlap = (a, b) => [...ids(a)].filter((x) => ids(b).has(x)).length;
+  record('params_forma', overlap(raw, base) >= overlap(again, base) - 2, `coincidencias en los 10 primeros: repetida ${overlap(again, base)}/10, con «=» ${overlap(raw, base)}/10`, false);
   if (base.cont) {
     const page2 = collect(await search('', undefined, 'en', 'US', base.cont));
     writeFileSync(new URL('base_page2.json', OUT), JSON.stringify(page2));
@@ -104,7 +126,8 @@ if (byDate) {
   const ages = vids(byDate).slice(0, 10).map((i) => age(i.when)).filter((a) => a !== null);
   const recent = ages.filter((a) => a <= 30 * 86400).length;
   const inv = inversions(ages, (a, b) => a - b);
-  record('orden_fecha', ages.length >= 5 && recent >= Math.ceil(ages.length * 0.7) && inv <= 3, `edades (h): ${ages.map((a) => Math.round(a / 3600)).join(' ')} · recientes(≤30 d): ${recent}/${ages.length} · inversiones: ${inv}`);
+  // Informativo: YouTube quitó «ordenar por fecha» en 2025 y la app ya no lo ofrece.
+  record('orden_fecha_retirado', ages.length >= 5 && recent >= Math.ceil(ages.length * 0.7) && inv <= 3, `edades (h): ${ages.map((a) => Math.round(a / 3600)).join(' ')} · recientes(≤30 d): ${recent}/${ages.length} · inversiones: ${inv}`, false);
 }
 const byViews = await run('sort_views', 'cooking');
 if (byViews) {
@@ -124,7 +147,8 @@ for (const [name, limit] of Object.entries(bounds)) {
   // YouTube redondea ("1 day ago" puede ser hasta 47 h): margen de una unidad.
   const slack = limit <= 3600 ? 3 * 3600 : limit <= 86400 ? 86400 : limit <= 7 * 86400 ? 7 * 86400 : limit;
   const over = ages.filter((a) => a > limit + slack).length;
-  record(name, ages.length >= 3 && over <= 1, `${ages.length} con fecha · fuera de rango: ${over} · edades (h): ${ages.slice(0, 12).map((a) => Math.round(a / 3600)).join(' ')}`);
+  // «Última hora» de YouTube cuela a veces algún vídeo de horas antes: hasta un 10 %.
+  record(name, ages.length >= 3 && over <= Math.max(1, Math.floor(ages.length / 10)), `${ages.length} con fecha · fuera de rango: ${over} · edades (h): ${ages.slice(0, 12).map((a) => Math.round(a / 3600)).join(' ')}`);
 }
 
 // Duración.
@@ -167,6 +191,7 @@ for (const [name, url] of [
     const r = await fetch(url, { headers: { 'User-Agent': ua } });
     const body = await r.text();
     writeFileSync(new URL(`${name}.txt`, OUT), body);
+    samples[name] = body.slice(0, 3000);
     let list = [];
     try {
       const j = JSON.parse(body.slice(body.indexOf('['), body.lastIndexOf(']') + 1));
@@ -180,5 +205,10 @@ const failed = results.filter((r) => !r.ok && r.required);
 const summary = ['| Comprobación | Resultado | Detalle |', '|---|---|---|', ...results.map((r) => `| ${r.name} | ${r.ok ? '✅' : r.required ? '❌' : '⚠️'} | ${r.detail.replace(/\|/g, '/')} |`)].join('\n');
 writeFileSync(new URL('informe.md', OUT), summary + '\n');
 if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, `## Contrato con YouTube\n\n${summary}\n`, { flag: 'a' });
-console.log(`::notice title=Resumen::${results.length - failed.length}/${results.length} comprobaciones correctas`);
+writeFileSync(new URL('muestras.json', OUT), JSON.stringify(samples));
+console.log(`::notice title=INFORME (${results.length - failed.length}/${results.length} correctas)::${esc(results.map((r) => `${r.ok ? 'OK ' : r.required ? 'FALLO ' : 'AVISO '}${r.name}: ${r.detail}`).join('\n'))}`);
+const priority = ['channelRenderer', 'lockup_LOCKUP_CONTENT_TYPE_PLAYLIST', 'playlistRenderer', 'lockup_LOCKUP_CONTENT_TYPE_CHANNEL', 'videoRenderer_live', 'sugerencias_youtube', 'sugerencias_firefox', 'shortsLockupViewModel'];
+const ordered = [...priority.filter((k) => samples[k]), ...Object.keys(samples).filter((k) => !priority.includes(k))].map((k) => [k, samples[k]]);
+console.log(`::notice title=TIPOS DE BLOQUE::${Object.keys(samples).join(', ')}`);
+for (const [kind, node] of ordered.slice(0, 7)) console.log(`::notice title=MUESTRA ${kind}::${esc(JSON.stringify(node)).slice(0, 60000)}`);
 process.exit(failed.length ? 1 : 0);

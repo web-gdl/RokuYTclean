@@ -225,11 +225,11 @@ sub onOptionButton()
     else if act = "channel"
         m.pending = { act: "channel", id: item.channelid, name: UStr(item.channel) }
     else if act = "save"
-        if StoreToggleSaved(item)
-            m.pending = { act: "changed", text: "Guardado" }
-        else
-            m.pending = { act: "changed", text: "Quitado de guardados" }
-        end if
+        outcome = StoreToggleSaved(item)
+        text = "Quitado de guardados"
+        if outcome = "on" then text = "Guardado"
+        if outcome = "full" then text = "No caben más vídeos guardados. Quita alguno para guardar otro."
+        m.pending = { act: "changed", text: text }
     else if act = "sub"
         outcome = StoreToggleSub(item.channelid, UStr(item.channel))
         text = "Ya no sigues a " + UStr(item.channel)
