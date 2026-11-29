@@ -26,6 +26,20 @@ jobs:
         run: cd tools && npm ci
       - name: Filtros y sugerencias contra YouTube
         run: tests/live/run.sh
+      # Muestras de cada tipo de bloque para las pruebas del analizador (se leen
+      # como anotaciones: GitHub admite 10 por paso).
+      - name: Muestras 1
+        if: always()
+        run: node tests/live/emit.mjs 0
+      - name: Muestras 2
+        if: always()
+        run: node tests/live/emit.mjs 1
+      - name: Muestras 3
+        if: always()
+        run: node tests/live/emit.mjs 2
+      - name: Muestras 4
+        if: always()
+        run: node tests/live/emit.mjs 3
       - name: Analizador de la app con las respuestas reales
         if: always()
         run: |

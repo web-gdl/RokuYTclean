@@ -4,7 +4,6 @@
 sub main()
     cases = {
         "base": {}
-        "sort_date": { sort: 2 }
         "sort_views": { sort: 3 }
         "date_hour": { date: 1 }
         "date_today": { date: 2 }
@@ -17,7 +16,7 @@ sub main()
         "live": { type: "live" }
         "channel": { type: "channel" }
         "playlist": { type: "playlist" }
-        "combo": { sort: 2, date: 4, dur: 3 }
+        "combo": { sort: 3, date: 4, dur: 3 }
     }
     out = {}
     for each name in cases

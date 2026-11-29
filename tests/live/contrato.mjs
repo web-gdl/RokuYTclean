@@ -121,6 +121,8 @@ if (base) {
 }
 
 // Orden.
+// La app ya no genera este parámetro (orden por fecha): se prueba con su valor conocido.
+params.sort_date = 'CAISAhAB';
 const byDate = await run('sort_date', 'cooking');
 if (byDate) {
   const ages = vids(byDate).slice(0, 10).map((i) => age(i.when)).filter((a) => a !== null);
@@ -147,8 +149,9 @@ for (const [name, limit] of Object.entries(bounds)) {
   // YouTube redondea ("1 day ago" puede ser hasta 47 h): margen de una unidad.
   const slack = limit <= 3600 ? 3 * 3600 : limit <= 86400 ? 86400 : limit <= 7 * 86400 ? 7 * 86400 : limit;
   const over = ages.filter((a) => a > limit + slack).length;
-  // «Última hora» de YouTube cuela a veces algún vídeo de horas antes: hasta un 10 %.
-  record(name, ages.length >= 3 && over <= Math.max(1, Math.floor(ages.length / 10)), `${ages.length} con fecha · fuera de rango: ${over} · edades (h): ${ages.slice(0, 12).map((a) => Math.round(a / 3600)).join(' ')}`);
+  // «Última hora» de YouTube cuela a veces algún vídeo de horas antes (hasta un 20 %);
+  // la app los descarta por su fecha (SearchKeepByDate).
+  record(name, ages.length >= 3 && over <= Math.max(1, Math.floor(ages.length / 5)), `${ages.length} con fecha · fuera de rango: ${over} · edades (h): ${ages.slice(0, 12).map((a) => Math.round(a / 3600)).join(' ')}`);
 }
 
 // Duración.
@@ -207,8 +210,5 @@ writeFileSync(new URL('informe.md', OUT), summary + '\n');
 if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, `## Contrato con YouTube\n\n${summary}\n`, { flag: 'a' });
 writeFileSync(new URL('muestras.json', OUT), JSON.stringify(samples));
 console.log(`::notice title=INFORME (${results.length - failed.length}/${results.length} correctas)::${esc(results.map((r) => `${r.ok ? 'OK ' : r.required ? 'FALLO ' : 'AVISO '}${r.name}: ${r.detail}`).join('\n'))}`);
-const priority = ['channelRenderer', 'lockup_LOCKUP_CONTENT_TYPE_PLAYLIST', 'playlistRenderer', 'lockup_LOCKUP_CONTENT_TYPE_CHANNEL', 'videoRenderer_live', 'sugerencias_youtube', 'sugerencias_firefox', 'shortsLockupViewModel'];
-const ordered = [...priority.filter((k) => samples[k]), ...Object.keys(samples).filter((k) => !priority.includes(k))].map((k) => [k, samples[k]]);
 console.log(`::notice title=TIPOS DE BLOQUE::${Object.keys(samples).join(', ')}`);
-for (const [kind, node] of ordered.slice(0, 7)) console.log(`::notice title=MUESTRA ${kind}::${esc(JSON.stringify(node)).slice(0, 60000)}`);
 process.exit(failed.length ? 1 : 0);

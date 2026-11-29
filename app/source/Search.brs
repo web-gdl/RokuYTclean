@@ -3,7 +3,10 @@
 ' YouTube recibe los filtros en el campo "params" de /youtubei/v1/search: un
 ' mensaje protobuf pequeño en Base64. Estructura (la misma que usan yt-dlp y
 ' NewPipe):
-'   1: orden          0 relevancia · 2 fecha de subida · 3 número de vistas
+'   1: prioridad      0 relevancia · 3 popularidad (número de vistas)
+'                     (2 = fecha de subida: YouTube lo dejó de aplicar en 2025;
+'                     lo comprueba tests/live/contrato.mjs, y la app usa el
+'                     filtro de fecha para lo reciente)
 '   2: filtros {
 '        1: fecha     1 última hora · 2 hoy · 3 semana · 4 mes · 5 año
 '        2: tipo      1 vídeo · 2 canal · 3 lista de reproducción
@@ -22,8 +25,7 @@ function SearchFilterOptions(name as string) as object
     if name = "sort"
         return [
             { value: 0, label: "Relevancia" }
-            { value: 2, label: "Fecha de subida" }
-            { value: 3, label: "Número de vistas" }
+            { value: 3, label: "Popularidad (más vistos)" }
         ]
     else if name = "date"
         return [
@@ -54,7 +56,7 @@ end function
 
 ' Título de cada filtro en los botones.
 function SearchFilterTitle(name as string) as string
-    titles = { sort: "Ordenar", date: "Fecha", type: "Tipo", dur: "Duración" }
+    titles = { sort: "Prioridad", date: "Fecha", type: "Tipo", dur: "Duración" }
     if titles[name] <> invalid then return titles[name]
     return name
 end function
@@ -72,7 +74,7 @@ function SearchNormalizeFilters(filters as dynamic) as object
             end if
         end for
     end for
-    ' Canales y listas no tienen fecha, duración ni orden propios en YouTube.
+    ' Canales y listas no admiten fecha, duración ni prioridad en YouTube.
     if out.type = "channel" or out.type = "playlist"
         out.date = 0
         out.dur = 0
@@ -130,4 +132,46 @@ function SearchFiltersSummary(filters as dynamic) as string
         if not SearchFilterIsDefault(f, name) then parts.Push(SearchFilterLabel(f, name))
     end for
     return UJoin(parts)
+end function
+
+' --- Lista de la pantalla de búsqueda ---------------------------------------
+
+' Filas que se muestran junto al teclado: { text, kind: "recent" | "suggest" }.
+' Sin texto: las búsquedas recientes. Con texto: primero las recientes que
+' empiezan por él (y después las que lo contienen), hasta 3, y luego las
+' sugerencias de YouTube sin repetir. Como mucho `max` filas.
+function SearchRows(recents as object, suggestions as object, text as string, max as integer) as object
+    rows = []
+    seen = {}
+    query = LCase(text.Trim())
+    if query = ""
+        for each entry in recents
+            if rows.Count() < max and not seen.DoesExist(LCase(entry))
+                seen[LCase(entry)] = true
+                rows.Push({ text: entry, kind: "recent" })
+            end if
+        end for
+        return rows
+    end if
+    matches = []
+    for each entry in recents
+        if LCase(entry).Left(query.Len()) = query then matches.Push(entry)
+    end for
+    for each entry in recents
+        lower = LCase(entry)
+        if lower.Left(query.Len()) <> query and lower.Instr(query) >= 0 then matches.Push(entry)
+    end for
+    for each entry in matches
+        if rows.Count() < 3 and rows.Count() < max and not seen.DoesExist(LCase(entry))
+            seen[LCase(entry)] = true
+            rows.Push({ text: entry, kind: "recent" })
+        end if
+    end for
+    for each entry in suggestions
+        if UIsStr(entry) and rows.Count() < max and not seen.DoesExist(LCase(entry))
+            seen[LCase(entry)] = true
+            rows.Push({ text: entry, kind: "suggest" })
+        end if
+    end for
+    return rows
 end function

@@ -237,6 +237,48 @@ function YtChannel(channelId as string, name as string, cont as string, visitor 
     return result
 end function
 
+' --- Sugerencias al escribir ------------------------------------------------
+
+' Lista de sugerencias de la respuesta de suggestqueries. Admite los dos formatos
+' conocidos: ["q", ["a", "b"]] y ["q", [["a", 0, [512]], ...], {...}], con o sin
+' envoltorio JSONP ("window.google.ac.h(...)"). Devuelve como mucho 10 textos.
+function YtParseSuggest(body as string) as object
+    out = []
+    first = body.Instr("[")
+    if first < 0 then return out
+    last = first
+    position = body.Instr(first, "]")
+    while position >= 0
+        last = position
+        position = body.Instr(position + 1, "]")
+    end while
+    json = ParseJson(body.Mid(first, last - first + 1))
+    if not UIsArray(json) or json.Count() < 2 or not UIsArray(json[1]) then return out
+    for each entry in json[1]
+        value = invalid
+        if UIsStr(entry)
+            value = entry
+        else if UIsArray(entry) and entry.Count() > 0 and UIsStr(entry[0])
+            value = entry[0]
+        end if
+        if value <> invalid and value.Trim() <> "" and out.Count() < 10 then out.Push(value.Trim())
+    end for
+    return out
+end function
+
+function YtSuggestUrl(text as string) as string
+    locale = YtLocale()
+    return "https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt&xhr=t&hl=" + locale.hl + "&gl=" + locale.gl + "&q=" + UUrlEncode(text)
+end function
+
+' Sugerencias de YouTube para lo que se está escribiendo. Sin cookies ni cuenta.
+function YtSuggest(text as string) as object
+    if text.Trim() = "" then return { suggestions: [], error: "" }
+    response = HttpRequest("GET", YtSuggestUrl(text), { "User-Agent": CfgWebClient().ua }, "", 5000)
+    if response.code <> 200 then return { suggestions: [], error: "sin sugerencias" }
+    return { suggestions: YtParseSuggest(response.body), error: "" }
+end function
+
 ' --- Suscripciones ----------------------------------------------------------
 
 ' Vídeos de un RSS de canal de YouTube.
