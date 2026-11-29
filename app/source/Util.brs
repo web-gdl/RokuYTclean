@@ -159,3 +159,110 @@ end function
 function UThumb(videoId as string) as string
     return "https://i.ytimg.com/vi/" + videoId + "/mqdefault.jpg"
 end function
+
+function UIsNumber(value as dynamic) as boolean
+    if value = invalid then return false
+    return GetInterface(value, "ifInt") <> invalid or GetInterface(value, "ifFloat") <> invalid or GetInterface(value, "ifDouble") <> invalid or GetInterface(value, "ifLongInt") <> invalid
+end function
+
+' true si se pueden comparar con "=" sin error: los dos textos, los dos números o los dos booleanos.
+function USameKind(a as dynamic, b as dynamic) as boolean
+    if a = invalid or b = invalid then return false
+    if UIsStr(a) and UIsStr(b) then return true
+    if UIsNumber(a) and UIsNumber(b) then return true
+    if GetInterface(a, "ifBoolean") <> invalid and GetInterface(b, "ifBoolean") <> invalid then return true
+    return false
+end function
+
+' Puntos de código Unicode de un texto. Une los pares sustitutos UTF-16 (así se
+' comporta igual en la Roku, con cadenas UTF-8, que en el intérprete de pruebas).
+function UCodePoints(text as string) as object
+    out = []
+    count = text.Len()
+    i = 0
+    while i < count
+        code = Asc(text.Mid(i, 1))
+        if code >= &hD800 and code <= &hDBFF and i + 1 < count
+            low = Asc(text.Mid(i + 1, 1))
+            if low >= &hDC00 and low <= &hDFFF
+                code = &h10000 + ((code - &hD800) << 10) + (low - &hDC00)
+                i = i + 1
+            end if
+        end if
+        out.Push(code)
+        i = i + 1
+    end while
+    return out
+end function
+
+' Bytes UTF-8 de un texto, como lista de enteros (sin roByteArray, para poder probarlo fuera de la Roku).
+function UUtf8Bytes(text as string) as object
+    out = []
+    for each code in UCodePoints(text)
+        if code < &h80
+            out.Push(code)
+        else if code < &h800
+            out.Push(&hC0 or (code >> 6))
+            out.Push(&h80 or (code and &h3F))
+        else if code < &h10000
+            out.Push(&hE0 or (code >> 12))
+            out.Push(&h80 or ((code >> 6) and &h3F))
+            out.Push(&h80 or (code and &h3F))
+        else
+            out.Push(&hF0 or (code >> 18))
+            out.Push(&h80 or ((code >> 12) and &h3F))
+            out.Push(&h80 or ((code >> 6) and &h3F))
+            out.Push(&h80 or (code and &h3F))
+        end if
+    end for
+    return out
+end function
+
+' Tamaño en bytes UTF-8 (lo que ocupa en el registro de la Roku).
+function UByteLen(text as string) as integer
+    return UUtf8Bytes(text).Count()
+end function
+
+' Base64 estándar de una lista de bytes (enteros 0-255).
+function UBase64(bytes as object) as string
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    out = ""
+    count = bytes.Count()
+    i = 0
+    while i < count
+        b0 = bytes[i]
+        b1 = 0
+        b2 = 0
+        if i + 1 < count then b1 = bytes[i + 1]
+        if i + 2 < count then b2 = bytes[i + 2]
+        out = out + alphabet.Mid(b0 >> 2, 1)
+        out = out + alphabet.Mid(((b0 and 3) << 4) or (b1 >> 4), 1)
+        if i + 1 < count
+            out = out + alphabet.Mid(((b1 and 15) << 2) or (b2 >> 6), 1)
+        else
+            out = out + "="
+        end if
+        if i + 2 < count
+            out = out + alphabet.Mid(b2 and 63, 1)
+        else
+            out = out + "="
+        end if
+        i = i + 3
+    end while
+    return out
+end function
+
+' Codificación para una URL (RFC 3986), en UTF-8.
+function UUrlEncode(text as string) as string
+    safe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~"
+    hexDigits = "0123456789ABCDEF"
+    out = ""
+    for each b in UUtf8Bytes(text)
+        if b < &h80 and safe.Instr(Chr(b)) >= 0
+            out = out + Chr(b)
+        else
+            out = out + "%" + hexDigits.Mid(b >> 4, 1) + hexDigits.Mid(b and 15, 1)
+        end if
+    end for
+    return out
+end function

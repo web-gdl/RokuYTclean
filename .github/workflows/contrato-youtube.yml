@@ -1,0 +1,38 @@
+# Prueba de contrato con YouTube real: filtros de búsqueda, sugerencias y
+# formato de las respuestas. La Roku habla directamente con YouTube, así que si
+# YouTube cambia algo esta prueba es la primera en avisar.
+# Se ejecuta cada lunes, a mano y al subir ramas gauntlet/**.
+name: Contrato con YouTube
+
+on:
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+  push:
+    branches: ['gauntlet/**']
+
+permissions:
+  contents: read
+
+jobs:
+  contrato:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar herramientas
+        run: cd tools && npm ci
+      - name: Filtros y sugerencias contra YouTube
+        run: tests/live/run.sh
+      - name: Analizador de la app con las respuestas reales
+        if: always()
+        run: |
+          if [ -x tests/live/parse.sh ]; then tests/live/parse.sh; else echo "Sin analizador todavía"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: respuestas-youtube
+          path: tests/live/out/
+          retention-days: 14
