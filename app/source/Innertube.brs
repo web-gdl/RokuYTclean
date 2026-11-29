@@ -71,8 +71,17 @@ function YtText(node as dynamic) as string
     return out
 end function
 
+' kind: "video", "channel" o "playlist". thumb: miniatura (solo canales y listas;
+' la de un vídeo se deduce de su ID). count: «167 vídeos» en las listas.
 function YtNewItem(id as string) as object
-    return { id: id, title: "", channel: "", channelid: "", dur: "", views: "", when: "", live: false, short: false }
+    return { id: id, kind: "video", title: "", channel: "", channelid: "", dur: "", views: "", when: "", live: false, short: false, thumb: "", count: "" }
+end function
+
+' Dirección absoluta de una imagen de YouTube ("//yt3..." -> "https://yt3...").
+function YtImageUrl(url as dynamic) as string
+    text = UStr(url)
+    if text.Left(2) = "//" then return "https:" + text
+    return text
 end function
 
 ' videoRenderer, gridVideoRenderer, compactVideoRenderer y playlistVideoRenderer.
@@ -101,15 +110,57 @@ function YtItemFromRenderer(renderer as dynamic) as dynamic
             end if
         end for
     end if
+    ' Los directos se marcan también (o solo) con una insignia «LIVE».
+    badges = renderer["badges"]
+    if UIsArray(badges)
+        for each badge in badges
+            style = UStr(UDig(badge, ["metadataBadgeRenderer", "style"]))
+            if style.Instr("LIVE_NOW") >= 0 then item.live = true
+        end for
+    end if
     if UDig(renderer, ["navigationEndpoint", "reelWatchEndpoint"]) <> invalid then item.short = true
     if item.live then item.dur = ""
     return item
 end function
 
+' channelRenderer: un canal en los resultados de búsqueda.
+function YtItemFromChannel(renderer as dynamic) as dynamic
+    if not UIsAA(renderer) or not UIsStr(renderer["channelId"]) then return invalid
+    item = YtNewItem(renderer["channelId"])
+    item.kind = "channel"
+    item.title = YtText(renderer["title"])
+    item.channel = item.title
+    item.channelid = renderer["channelId"]
+    thumbs = UDig(renderer, ["thumbnail", "thumbnails"])
+    if UIsArray(thumbs) and thumbs.Count() > 0 then item.thumb = YtImageUrl(UDig(thumbs[thumbs.Count() - 1], ["url"]))
+    ' YouTube pone el identificador (@nombre) y los suscriptores en campos cambiados según la versión.
+    item.views = UJoin([YtText(renderer["subscriberCountText"]), YtText(renderer["videoCountText"])])
+    return item
+end function
+
+' playlistRenderer: el formato antiguo de una lista en los resultados.
+function YtItemFromPlaylist(renderer as dynamic) as dynamic
+    if not UIsAA(renderer) or not UIsStr(renderer["playlistId"]) then return invalid
+    item = YtNewItem(renderer["playlistId"])
+    item.kind = "playlist"
+    item.title = YtText(renderer["title"])
+    item.channel = YtText(renderer["shortBylineText"])
+    item.channelid = UStr(UDig(renderer, ["shortBylineText", "runs", "0", "navigationEndpoint", "browseEndpoint", "browseId"]))
+    thumbs = UDig(renderer, ["thumbnails", "0", "thumbnails"])
+    if UIsArray(thumbs) and thumbs.Count() > 0 then item.thumb = YtImageUrl(UDig(thumbs[thumbs.Count() - 1], ["url"]))
+    count = UStr(renderer["videoCount"])
+    if count <> "" then item.count = count + " vídeos"
+    return item
+end function
+
 ' lockupViewModel: el formato nuevo de tarjetas que YouTube va introduciendo.
+' Sirve para vídeos y para listas (PLAYLIST, y SHOW o PODCAST, que también son listas).
 function YtItemFromLockup(model as dynamic) as dynamic
     if not UIsAA(model) or not UIsStr(model["contentId"]) then return invalid
-    if UStr(model["contentType"]) <> "LOCKUP_CONTENT_TYPE_VIDEO" then return invalid
+    contentType = UStr(model["contentType"])
+    isVideo = (contentType = "LOCKUP_CONTENT_TYPE_VIDEO")
+    isList = (contentType = "LOCKUP_CONTENT_TYPE_PLAYLIST" or contentType = "LOCKUP_CONTENT_TYPE_SHOW" or contentType = "LOCKUP_CONTENT_TYPE_PODCAST")
+    if not isVideo and not isList then return invalid
     item = YtNewItem(model["contentId"])
     meta = UDig(model, ["metadata", "lockupMetadataViewModel"])
     item.title = YtText(UDig(meta, ["title"]))
@@ -120,11 +171,11 @@ function YtItemFromLockup(model as dynamic) as dynamic
             if UIsArray(parts)
                 texts = []
                 for each part in parts
-                    texts.Push(YtText(UDig(part, ["text"])))
+                    texts.Push(YtText(UDig(part, ["text"])).Trim())
                 end for
                 if i = 0 and texts.Count() > 0
                     item.channel = texts[0]
-                else if i = 1
+                else if i = 1 and isVideo
                     if texts.Count() > 0 then item.views = texts[0]
                     if texts.Count() > 1 then item.when = texts[1]
                 end if
@@ -134,6 +185,13 @@ function YtItemFromLockup(model as dynamic) as dynamic
     item.channelid = UStr(UFind(meta, "browseId"))
     if item.channelid.Left(2) <> "UC" then item.channelid = ""
     badge = UFind(model["contentImage"], "thumbnailBadgeViewModel")
+    if isList
+        item.kind = "playlist"
+        sources = UFind(model["contentImage"], "sources")
+        if UIsArray(sources) and sources.Count() > 0 then item.thumb = YtImageUrl(UDig(sources[0], ["url"]))
+        if UIsAA(badge) then item.count = UStr(badge["text"])
+        return item
+    end if
     if UIsAA(badge)
         text = UStr(badge["text"])
         if CreateObject("roRegex", "^[0-9:]+$", "").IsMatch(text)
@@ -168,6 +226,10 @@ sub YtCollect(node as dynamic, out as object)
             handled = true
             if key = "videoRenderer" or key = "gridVideoRenderer" or key = "compactVideoRenderer" or key = "playlistVideoRenderer"
                 item = YtItemFromRenderer(child)
+            else if key = "channelRenderer"
+                item = YtItemFromChannel(child)
+            else if key = "playlistRenderer"
+                item = YtItemFromPlaylist(child)
             else if key = "lockupViewModel"
                 item = YtItemFromLockup(child)
             else if key = "shortsLockupViewModel" or key = "reelItemRenderer"
@@ -197,23 +259,59 @@ function YtListResult(json as dynamic, hideShorts as boolean) as object
     YtCollect(json, out)
     items = []
     for each item in out.items
-        if not (hideShorts and item.short) then items.Push(item)
+        if not (hideShorts and item.short and item.kind = "video") then items.Push(item)
     end for
     return { items: items, cont: out.cont, error: "" }
 end function
 
-' Búsqueda de vídeos (solo al enviar; sin tendencias ni recomendaciones).
-function YtSearch(query as string, cont as string, visitor as string) as object
+' Búsqueda (solo al enviar; sin tendencias ni recomendaciones) con los filtros de
+' Search.brs. Solo se devuelven resultados del tipo elegido, y con un filtro de
+' fecha se descartan los que YouTube cuela fuera de rango.
+function YtSearch(query as string, cont as string, visitor as string, filters as dynamic) as object
+    f = SearchNormalizeFilters(filters)
     if cont <> ""
         body = { "continuation": cont }
     else
-        ' params = filtro «solo vídeos».
-        body = { "query": query, "params": "EgIQAQ%3D%3D" }
+        body = { "query": query, "params": SearchParams(f) }
     end if
     response = YtPost("search", CfgWebClient(), body, visitor)
     if response.error <> "" then return { items: [], cont: "", error: response.error }
     result = YtListResult(response.json, not StoreSettings().shorts)
+    result.items = YtFilterResults(result.items, f)
     result.visitor = UStr(UDig(response.json, ["responseContext", "visitorData"]))
+    return result
+end function
+
+' Solo los resultados del tipo buscado y, con filtro de fecha, dentro del rango.
+function YtFilterResults(items as object, filters as dynamic) as object
+    f = SearchNormalizeFilters(filters)
+    wanted = "video"
+    if f.type = "channel" or f.type = "playlist" then wanted = f.type
+    kept = []
+    for each item in items
+        if item.kind = wanted and SearchKeepByDate(item, f.date) then kept.Push(item)
+    end for
+    return kept
+end function
+
+' Vídeos de una lista de reproducción de YouTube.
+function YtPlaylist(playlistId as string, name as string, cont as string, visitor as string) as object
+    if cont <> ""
+        body = { "continuation": cont }
+    else
+        body = { "browseId": "VL" + playlistId }
+    end if
+    response = YtPost("browse", CfgWebClient(), body, visitor)
+    if response.error <> "" then return { items: [], cont: "", error: response.error }
+    result = YtListResult(response.json, not StoreSettings().shorts)
+    videos = []
+    for each item in result.items
+        if item.kind = "video" then videos.Push(item)
+    end for
+    result.items = videos
+    title = YtText(UDig(response.json, ["metadata", "playlistMetadataRenderer", "title"]))
+    if title = "" then title = name
+    result.name = title
     return result
 end function
 

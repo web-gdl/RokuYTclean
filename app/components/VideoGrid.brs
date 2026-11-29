@@ -15,6 +15,17 @@ sub onHeading()
     m.heading.text = m.top.heading
 end sub
 
+sub onShowHeading()
+    m.heading.visible = m.top.showheading
+    if m.top.showheading
+        m.grid.translation = [0, 64]
+        m.status.translation = [0, 220]
+    else
+        m.grid.translation = [0, 0]
+        m.status.translation = [0, 150]
+    end if
+end sub
+
 sub onActive()
     if m.top.active then m.grid.setFocus(true)
 end sub
@@ -33,7 +44,7 @@ sub onFeed()
     if kind = "saved" or kind = "history"
         appendItems(StoreRead(kind, []))
         if m.top.count = 0 then m.status.text = m.top.emptytext else m.status.text = ""
-    else if kind = "search" or kind = "channel" or kind = "subs"
+    else if kind = "search" or kind = "channel" or kind = "playlist" or kind = "subs"
         loadPage("")
     else
         m.status.text = m.top.emptytext
@@ -78,18 +89,24 @@ sub appendItems(items as object)
     for each item in items
         if item.id <> invalid and not m.seen.DoesExist(item.id)
             m.seen[item.id] = true
+            kind = UStr(item.kind)
+            if kind = "" then kind = "video"
             entry = {
                 id: item.id
+                kind: kind
                 title: UStr(item.title)
                 channel: UStr(item.channel)
                 channelid: UStr(item.channelid)
                 dur: UStr(item.dur)
                 live: UTrue(item.live)
-                meta: UJoin([UStr(item.views), UStr(item.when)])
+                count: UStr(item.count)
+                meta: UJoin([UStr(item.channel), UStr(item.views), UStr(item.when)])
             }
+            ' En un canal, el canal es el propio título: se muestran sus datos.
+            if kind = "channel" then entry.meta = UStr(item.views)
             node = content.createChild("ContentNode")
             node.title = entry.title
-            node.hdposterurl = UThumb(entry.id)
+            if UStr(item.thumb) <> "" then node.hdposterurl = UStr(item.thumb) else node.hdposterurl = UThumb(entry.id)
             node.addFields({ item: entry })
         end if
     end for
@@ -106,7 +123,18 @@ end function
 
 sub onItemSelected()
     node = m.grid.content.getChild(m.grid.itemSelected)
-    if node <> invalid then m.top.action = { act: "play", item: node.item }
+    if node <> invalid then openItem(node.item)
+end sub
+
+' Un vídeo se reproduce; un canal o una lista se abren.
+sub openItem(item as object)
+    if item.kind = "channel"
+        m.top.action = { act: "channel", id: item.id, name: item.title }
+    else if item.kind = "playlist"
+        m.top.action = { act: "playlist", id: item.id, name: item.title }
+    else
+        m.top.action = { act: "play", item: item }
+    end if
 end sub
 
 ' Al acercarse al final se pide la página siguiente.
@@ -123,7 +151,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         return true
     else if key = "play"
         item = focusedItem()
-        if item <> invalid then m.top.action = { act: "play", item: item }
+        if item <> invalid then openItem(item)
         return true
     end if
     return false

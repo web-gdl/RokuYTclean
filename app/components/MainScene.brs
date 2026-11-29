@@ -74,17 +74,31 @@ sub perform(action as dynamic)
     if act = "play"
         play(action.item)
     else if act = "channel"
+        if topIs("SearchView") then popView()
         pushView("ChannelView", { channel: { id: action.id, name: action.name } })
+    else if act = "playlist"
+        if topIs("SearchView") then popView()
+        pushView("ChannelView", { playlist: { id: action.id, name: action.name } })
     else if act = "options"
         showOptions(action.item)
     else if act = "close"
         popView()
     else if act = "search"
-        showKeyboard()
+        if not topIs("SearchView") then pushView("SearchView", { initial: m.lastQuery })
+    else if act = "submitsearch"
+        if topIs("SearchView") then popView()
+        m.lastQuery = action.text
+        m.home.query = action.text
+    else if act = "filter"
+        showFilter(action.name, action.filters)
+    else if act = "setfilter"
+        m.home.filter = { name: action.name, value: action.value }
     else if act = "toast"
         toast(action.text)
     else if act = "confirmclear"
         showConfirmClear()
+    else if act = "confirmclearhistory"
+        showConfirmClearHistory()
     else if act = "about"
         showAbout()
     else if act = "diag"
@@ -98,6 +112,7 @@ sub perform(action as dynamic)
 end sub
 
 sub play(item as object)
+    if topIs("SearchView") then popView()
     if topIs("PlayerView") then popView()
     pushView("PlayerView", { item: item })
 end sub
@@ -153,46 +168,31 @@ sub onDialogClosed()
     if action <> invalid then perform(action)
 end sub
 
-sub showKeyboard()
-    dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
-    dialog.title = "Buscar en YouTube"
-    dialog.message = ["Escribe lo que quieres ver, o el enlace o ID de un vídeo."]
-    dialog.buttons = ["Buscar", "Cancelar"]
-    dialog.text = m.lastQuery
-    openDialog(dialog, "onKeyboardButton")
-end sub
-
-sub onKeyboardButton()
-    if m.dialog = invalid then return
-    if m.dialog.buttonSelected = 0
-        text = m.dialog.text.Trim()
-        if text <> ""
-            id = UVideoIdFromInput(text)
-            if id <> invalid
-                m.pending = { act: "play", item: { id: id, title: "", channel: "", channelid: "", dur: "" } }
-            else
-                m.lastQuery = text
-                m.pending = { act: "query", text: text }
-            end if
-        end if
-    end if
-    closeDialog()
-end sub
-
 sub showOptions(item as object)
     m.optionItem = item
-    labels = ["Reproducir"]
-    m.optionActs = ["play"]
-    if StoreIsSaved(item.id)
-        labels.Push("Quitar de guardados")
+    kind = UStr(item.kind)
+    labels = []
+    m.optionActs = []
+    if kind = "channel"
+        labels.Push("Abrir el canal")
+        m.optionActs.Push("channel")
+    else if kind = "playlist"
+        labels.Push("Abrir la lista")
+        m.optionActs.Push("playlist")
     else
-        labels.Push("Guardar")
+        labels.Push("Reproducir")
+        m.optionActs.Push("play")
+        if StoreIsSaved(item.id)
+            labels.Push("Quitar de guardados")
+        else
+            labels.Push("Guardar")
+        end if
+        m.optionActs.Push("save")
     end if
-    m.optionActs.Push("save")
     if UStr(item.channelid) <> ""
         name = UStr(item.channel)
         if name = "" then name = "el canal"
-        if not topIs("ChannelView")
+        if kind <> "channel" and not topIs("ChannelView")
             labels.Push("Ir a " + UTruncate(name, 28))
             m.optionActs.Push("channel")
         end if
@@ -209,6 +209,7 @@ sub showOptions(item as object)
     dialog = CreateObject("roSGNode", "StandardMessageDialog")
     dialog.title = UTruncate(UStr(item.title), 80)
     details = UJoin([UStr(item.channel), UStr(item.dur), UStr(item.meta)])
+    if kind <> "video" and kind <> "" then details = UStr(item.meta)
     if details <> "" then dialog.message = [details]
     dialog.buttons = labels
     openDialog(dialog, "onOptionButton")
@@ -224,6 +225,8 @@ sub onOptionButton()
         m.pending = { act: "play", item: item }
     else if act = "channel"
         m.pending = { act: "channel", id: item.channelid, name: UStr(item.channel) }
+    else if act = "playlist"
+        m.pending = { act: "playlist", id: item.id, name: UStr(item.title) }
     else if act = "save"
         outcome = StoreToggleSaved(item)
         text = "Quitado de guardados"
@@ -240,10 +243,61 @@ sub onOptionButton()
     closeDialog()
 end sub
 
+' Opciones de un filtro de búsqueda. La elegida se marca con «(actual)».
+sub showFilter(name as string, filters as object)
+    m.filterName = name
+    m.filterValues = []
+    labels = []
+    current = SearchNormalizeFilters(filters)[name]
+    for each option in SearchFilterOptions(name)
+        label = option.label
+        if USameKind(option.value, current)
+            if option.value = current then label = label + "  (actual)"
+        end if
+        labels.Push(label)
+        m.filterValues.Push(option.value)
+    end for
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = SearchFilterTitle(name)
+    if name = "sort"
+        dialog.message = ["Popularidad muestra primero los vídeos con más vistas. Para ver lo más reciente, usa el filtro Fecha."]
+    else if name = "type"
+        dialog.message = ["Los canales y las listas solo se pueden filtrar por tipo."]
+    end if
+    dialog.buttons = labels
+    openDialog(dialog, "onFilterButton")
+end sub
+
+sub onFilterButton()
+    if m.dialog = invalid then return
+    index = m.dialog.buttonSelected
+    if index >= 0 and index < m.filterValues.Count()
+        m.pending = { act: "setfilter", name: m.filterName, value: m.filterValues[index] }
+    end if
+    closeDialog()
+end sub
+
+sub showConfirmClearHistory()
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "¿Borrar el historial?"
+    dialog.message = ["Se borrarán los vídeos vistos y las búsquedas recientes de esta Roku. Los guardados y los canales que sigues se conservan."]
+    dialog.buttons = ["Cancelar", "Borrar historial"]
+    openDialog(dialog, "onClearHistoryButton")
+end sub
+
+sub onClearHistoryButton()
+    if m.dialog = invalid then return
+    if m.dialog.buttonSelected = 1
+        StoreClearHistory()
+        m.pending = { act: "changed", text: "Historial borrado" }
+    end if
+    closeDialog()
+end sub
+
 sub showConfirmClear()
     dialog = CreateObject("roSGNode", "StandardMessageDialog")
     dialog.title = "¿Borrar todos los datos?"
-    dialog.message = ["Se borrarán los vídeos guardados, los canales que sigues y el historial de esta Roku. No se puede deshacer."]
+    dialog.message = ["Se borrarán los vídeos guardados, los canales que sigues, el historial y las búsquedas recientes de esta Roku. No se puede deshacer."]
     dialog.buttons = ["Cancelar", "Borrar todo"]
     openDialog(dialog, "onClearButton")
 end sub

@@ -84,9 +84,9 @@ function StoreSettings() as object
     return settings
 end function
 
-sub StoreSaveSettings(settings as object)
-    StoreWrite("settings", settings)
-end sub
+function StoreSaveSettings(settings as object) as boolean
+    return StoreWrite("settings", settings)
+end function
 
 ' Versión mínima de un vídeo para guardarlo (la miniatura se deduce del ID).
 function StoreCompact(item as object) as object

@@ -3,8 +3,18 @@ function sections() as object
     return ["Buscar", "Suscripciones", "Guardados", "Historial", "Ajustes"]
 end function
 
+' Filtros en el orden de los botones.
+function filterNames() as object
+    return ["sort", "date", "type", "dur"]
+end function
+
 sub init()
     m.menu = m.top.findNode("menu")
+    m.searchPanel = m.top.findNode("searchPanel")
+    m.barFrame = m.top.findNode("barFrame")
+    m.barText = m.top.findNode("barText")
+    m.chips = m.top.findNode("chips")
+    m.caption = m.top.findNode("caption")
     m.searchGrid = m.top.findNode("searchGrid")
     m.subsGrid = m.top.findNode("subsGrid")
     m.localGrid = m.top.findNode("localGrid")
@@ -20,14 +30,17 @@ sub init()
     m.menu.content = content
 
     m.section = -1
+    ' Zona con el foco: menu, bar, chips, grid o settings.
     m.area = "menu"
     m.query = ""
+    m.filters = SearchDefaultFilters()
+    m.chipIndex = 0
+    m.recentSnapshot = invalid
     m.subsLoaded = 0
     m.subsDirty = true
 
-    m.searchGrid.heading = "Buscar"
-    m.searchGrid.emptytext = "Pulsa OK para buscar un vídeo o pegar un enlace de YouTube."
-    m.searchGrid.feed = { kind: "none" }
+    buildChips()
+    m.searchGrid.showheading = false
     m.subsGrid.heading = "Suscripciones"
 
     for each grid in [m.searchGrid, m.subsGrid, m.localGrid]
@@ -38,6 +51,7 @@ sub init()
     m.settings.observeField("itemSelected", "onSettingSelected")
 
     showSection(0)
+    showRecent()
 end sub
 
 sub onGridAction(event as object)
@@ -46,13 +60,18 @@ end sub
 
 sub onActive()
     if not m.top.active then return
+    ' Al volver (por ejemplo, del reproductor) el historial puede haber cambiado.
+    if m.section = 0 and m.query = "" then showRecent()
     if m.area = "grid" and currentGrid() <> invalid and currentGrid().count > 0
         currentGrid().active = true
     else if m.area = "settings"
         m.settings.setFocus(true)
+    else if m.area = "bar" and m.section = 0
+        focusBar()
+    else if m.area = "chips" and m.section = 0 and m.query <> ""
+        focusChips(m.chipIndex)
     else
-        m.area = "menu"
-        m.menu.setFocus(true)
+        focusMenu()
     end if
 end sub
 
@@ -70,6 +89,7 @@ end sub
 sub showSection(index as integer)
     if index = m.section then return
     m.section = index
+    m.searchPanel.visible = (index = 0)
     m.searchGrid.visible = (index = 0)
     m.subsGrid.visible = (index = 1)
     m.localGrid.visible = (index = 2 or index = 3)
@@ -93,6 +113,140 @@ sub showSection(index as integer)
         renderSettings(0)
     end if
 end sub
+
+' --- Buscar: historial, barra y filtros --------------------------------------
+
+' Sin búsqueda: últimos vídeos vistos debajo de la barra.
+sub showRecent()
+    snapshot = StoreRawRead("history")
+    ' Solo se recarga si el historial cambió, para no perder la posición en la cuadrícula.
+    if m.recentSnapshot <> invalid and m.query = "" and snapshot = m.recentSnapshot and m.searchGrid.feed <> invalid and m.searchGrid.feed.kind = "history" then return
+    m.recentSnapshot = snapshot
+    m.query = ""
+    m.barText.text = "Buscar en YouTube o escribir un enlace"
+    m.barText.color = "0x8A8D96FF"
+    m.chips.visible = false
+    m.caption.visible = true
+    m.searchGrid.translation = [290, 148]
+    if StoreSettings().history
+        m.searchGrid.emptytext = "Aquí aparecerán los últimos vídeos que veas. Pulsa OK en la barra para buscar."
+    else
+        m.searchGrid.emptytext = "El historial está desactivado (Ajustes). Pulsa OK en la barra para buscar."
+    end if
+    m.searchGrid.feed = { kind: "history" }
+end sub
+
+sub showResults()
+    m.barText.text = m.query
+    m.barText.color = "0xF2F2F4FF"
+    m.chips.visible = true
+    m.caption.visible = false
+    m.searchGrid.translation = [290, 162]
+    summary = SearchFiltersSummary(m.filters)
+    if summary = ""
+        m.searchGrid.emptytext = "No se encontró ningún resultado."
+    else
+        m.searchGrid.emptytext = "No se encontró ningún resultado con estos filtros (" + summary + "). Prueba a cambiarlos."
+    end if
+    m.searchGrid.feed = { kind: "search", query: m.query, filters: SearchNormalizeFilters(m.filters) }
+    renderChips()
+end sub
+
+sub buildChips()
+    names = filterNames()
+    for i = 0 to names.Count() - 1
+        chip = m.chips.createChild("Group")
+        chip.translation = [i * 240, 0]
+        background = chip.createChild("Rectangle")
+        background.width = 220
+        background.height = 40
+        label = chip.createChild("Label")
+        label.width = 204
+        label.height = 40
+        label.translation = [8, 0]
+        label.horizAlign = "center"
+        label.vertAlign = "center"
+        label.font = "font:SmallestSystemFont"
+    end for
+end sub
+
+sub renderChips()
+    names = filterNames()
+    for i = 0 to names.Count() - 1
+        chip = m.chips.getChild(i)
+        background = chip.getChild(0)
+        label = chip.getChild(1)
+        name = names[i]
+        label.text = SearchChipText(m.filters, name)
+        focused = (m.area = "chips" and m.chipIndex = i)
+        if focused
+            background.color = "0x2B5FD9FF"
+            label.color = "0xFFFFFFFF"
+        else if not SearchFilterApplies(m.filters, name)
+            background.color = "0x1C1D21FF"
+            label.color = "0x5E616AFF"
+        else if not SearchFilterIsDefault(m.filters, name)
+            ' Filtro activo: se distingue sin necesidad de foco.
+            background.color = "0x24365FFF"
+            label.color = "0xFFFFFFFF"
+        else
+            background.color = "0x24262CFF"
+            label.color = "0xD6D8DEFF"
+        end if
+    end for
+end sub
+
+sub focusBar()
+    m.area = "bar"
+    m.barFrame.color = "0x2B5FD9FF"
+    m.top.setFocus(true)
+    renderChips()
+end sub
+
+sub focusChips(index as integer)
+    m.area = "chips"
+    m.barFrame.color = "0x2A2C33FF"
+    m.chipIndex = index
+    m.top.setFocus(true)
+    renderChips()
+end sub
+
+sub focusGrid()
+    grid = currentGrid()
+    if grid = invalid or grid.count = 0 then return
+    m.area = "grid"
+    m.barFrame.color = "0x2A2C33FF"
+    grid.active = true
+    renderChips()
+end sub
+
+sub focusMenu()
+    m.area = "menu"
+    m.barFrame.color = "0x2A2C33FF"
+    m.menu.setFocus(true)
+    renderChips()
+end sub
+
+' Filtro elegido en el diálogo de la escena.
+sub onFilter()
+    change = m.top.filter
+    if change = invalid or change.name = invalid then return
+    m.filters[change.name] = change.value
+    m.filters = SearchNormalizeFilters(m.filters)
+    if m.query <> "" then showResults()
+    focusChips(m.chipIndex)
+end sub
+
+sub openFilter(index as integer)
+    name = filterNames()[index]
+    if not SearchFilterApplies(m.filters, name)
+        m.top.action = { act: "toast", text: "Los canales y las listas solo se pueden filtrar por tipo." }
+        return
+    end if
+    m.top.action = { act: "filter", name: name, filters: SearchNormalizeFilters(m.filters) }
+end sub
+
+' --- Suscripciones ------------------------------------------------------------
 
 ' Las novedades se piden al entrar y después, como mucho, cada 10 minutos.
 sub loadSubscriptions(force as boolean)
@@ -124,30 +278,26 @@ sub enterPanel()
         m.settings.setFocus(true)
         return
     end if
-    grid = currentGrid()
-    if grid <> invalid and grid.count > 0
-        m.area = "grid"
-        grid.active = true
-    else if m.section = 0
-        m.top.action = { act: "search" }
+    if m.section = 0
+        focusBar()
+        return
     end if
-end sub
-
-sub focusMenu()
-    m.area = "menu"
-    m.menu.setFocus(true)
+    grid = currentGrid()
+    if grid <> invalid and grid.count > 0 then focusGrid()
 end sub
 
 sub onQuery()
-    m.query = m.top.query
-    if m.query = "" then return
+    query = m.top.query
+    if query = "" then return
+    m.query = query
     m.menu.jumpToItem = 0
     showSection(0)
-    m.searchGrid.heading = "Resultados de «" + UTruncate(m.query, 40) + "»"
-    m.searchGrid.emptytext = "No se encontró ningún vídeo."
-    m.searchGrid.feed = { kind: "search", query: m.query }
+    showResults()
+    ' El foco va a los resultados; si aún no hay, a los filtros.
     m.area = "grid"
+    m.barFrame.color = "0x2A2C33FF"
     m.searchGrid.active = true
+    renderChips()
 end sub
 
 sub onRefresh()
@@ -158,11 +308,16 @@ sub onRefresh()
         m.localGrid.feed = { kind: "history" }
     else if m.section = 1
         loadSubscriptions(true)
+    else if m.section = 0 and m.query = ""
+        m.recentSnapshot = invalid
+        showRecent()
     end if
-    ' Si la lista se quedó vacía, el foco vuelve al menú.
+    ' Si la lista se quedó vacía, el foco vuelve a la barra o al menú.
     if m.top.active and m.area = "grid"
         grid = currentGrid()
-        if grid = invalid or (grid.count = 0 and m.section <> 1) then focusMenu()
+        if grid = invalid or (grid.count = 0 and m.section <> 1)
+            if m.section = 0 then focusBar() else focusMenu()
+        end if
     end if
 end sub
 
@@ -187,8 +342,10 @@ sub renderSettings(focusIndex as integer)
         "Calidad máxima:  " + settings.quality.ToStr() + "p"
         "SponsorBlock (saltar patrocinios):  " + onOff(settings.sponsor)
         "Shorts:  " + shorts
-        "Historial:  " + onOff(settings.history)
+        "Historial de vídeos y búsquedas:  " + onOff(settings.history)
+        "Sugerencias al escribir:  " + onOff(settings.suggest)
         "País o región del contenido:  " + region
+        "Borrar historial y búsquedas recientes"
         "Borrar guardados, suscripciones e historial"
         "Diagnóstico de la última reproducción"
         "Acerca de YT Clean"
@@ -201,7 +358,9 @@ sub renderSettings(focusIndex as integer)
     m.settings.content = content
     m.settings.jumpToItem = focusIndex
     limits = CfgLimits()
-    m.settingsNote.text = "Todo se guarda solo en esta Roku: hasta " + limits.saved.ToStr() + " vídeos guardados, " + limits.subs.ToStr() + " canales y " + limits.history.ToStr() + " vídeos de historial. Sin cuenta, sin anuncios y sin rastreo."
+    note = "Todo se guarda solo en esta Roku: hasta " + limits.saved.ToStr() + " vídeos guardados, " + limits.subs.ToStr() + " canales, " + limits.history.ToStr() + " vídeos de historial y " + limits.searches.ToStr() + " búsquedas. Sin cuenta, sin anuncios y sin rastreo."
+    if settings.suggest then note = note + " Con las sugerencias activadas, YouTube recibe lo que escribes mientras escribes."
+    m.settingsNote.text = note
 end sub
 
 sub onSettingSelected()
@@ -222,25 +381,35 @@ sub onSettingSelected()
     else if index = 3
         settings.history = not settings.history
     else if index = 4
+        settings.suggest = not settings.suggest
+    else if index = 5
         options = regions()
         position = 0
         for i = 0 to options.Count() - 1
             if options[i] = settings.region then position = i
         end for
         settings.region = options[(position + 1) mod options.Count()]
-    else if index = 5
-        m.top.action = { act: "confirmclear" }
-        return
     else if index = 6
-        m.top.action = { act: "diag" }
+        m.top.action = { act: "confirmclearhistory" }
         return
     else if index = 7
+        m.top.action = { act: "confirmclear" }
+        return
+    else if index = 8
+        m.top.action = { act: "diag" }
+        return
+    else if index = 9
         m.top.action = { act: "about" }
         return
     end if
-    StoreSaveSettings(settings)
+    if not StoreSaveSettings(settings)
+        m.top.action = { act: "toast", text: "No se pudo guardar el ajuste: no queda espacio. Borra el historial o algún guardado." }
+    end if
+    m.recentSnapshot = invalid
     renderSettings(index)
 end sub
+
+' --- Teclas -----------------------------------------------------------------
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
@@ -249,11 +418,61 @@ function onKeyEvent(key as string, press as boolean) as boolean
             enterPanel()
             return true
         end if
-    else
-        if key = "left" or key = "back"
+        return false
+    end if
+
+    ' En Buscar, Atrás desde los resultados vuelve al historial.
+    if key = "back" and m.section = 0 and m.query <> ""
+        showRecent()
+        focusBar()
+        return true
+    end if
+
+    if m.area = "bar"
+        if key = "OK"
+            m.top.action = { act: "search" }
+            return true
+        else if key = "down"
+            if m.query <> "" then focusChips(m.chipIndex) else focusGrid()
+            return true
+        else if key = "left" or key = "back"
             focusMenu()
             return true
         end if
+        return key = "up" or key = "right"
+    end if
+
+    if m.area = "chips"
+        if key = "left"
+            if m.chipIndex > 0 then focusChips(m.chipIndex - 1) else focusMenu()
+            return true
+        else if key = "right"
+            if m.chipIndex < filterNames().Count() - 1 then focusChips(m.chipIndex + 1)
+            return true
+        else if key = "OK"
+            openFilter(m.chipIndex)
+            return true
+        else if key = "up"
+            focusBar()
+            return true
+        else if key = "down"
+            focusGrid()
+            return true
+        else if key = "back"
+            focusMenu()
+            return true
+        end if
+        return false
+    end if
+
+    ' Cuadrícula o ajustes: lo que no consumen sube hasta aquí.
+    if key = "up" and m.section = 0 and m.area = "grid"
+        if m.query <> "" then focusChips(m.chipIndex) else focusBar()
+        return true
+    end if
+    if key = "left" or key = "back"
+        focusMenu()
+        return true
     end if
     return false
 end function

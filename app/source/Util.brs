@@ -218,8 +218,15 @@ function UUtf8Bytes(text as string) as object
     return out
 end function
 
-' Tamaño en bytes UTF-8 (lo que ocupa en el registro de la Roku).
+' Tamaño en bytes UTF-8 (lo que ocupa en el registro de la Roku). En la Roku usa
+' roByteArray, que es nativo y rápido; fuera de ella (pruebas), el cálculo propio.
 function UByteLen(text as string) as integer
+    if text = "" then return 0
+    bytes = CreateObject("roByteArray")
+    if bytes <> invalid
+        bytes.FromAsciiString(text)
+        return bytes.Count()
+    end if
     return UUtf8Bytes(text).Count()
 end function
 

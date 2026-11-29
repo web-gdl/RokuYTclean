@@ -6,11 +6,14 @@
         <field id="action" type="assocarray" alwaysNotify="true" />
         <!-- Nueva búsqueda: carga los resultados y lleva el foco a ellos. -->
         <field id="query" type="string" alwaysNotify="true" onChange="onQuery" />
+        <!-- Cambio de un filtro elegido en el diálogo: { name, value }. -->
+        <field id="filter" type="assocarray" alwaysNotify="true" onChange="onFilter" />
         <!-- Cambiaron los datos guardados: se recarga la lista visible. -->
         <field id="refresh" type="boolean" alwaysNotify="true" onChange="onRefresh" />
     </interface>
     <script type="text/brightscript" uri="pkg:/source/Config.brs" />
     <script type="text/brightscript" uri="pkg:/source/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Search.brs" />
     <script type="text/brightscript" uri="pkg:/source/Store.brs" />
     <script type="text/brightscript" uri="pkg:/components/HomeView.brs" />
     <children>
@@ -20,10 +23,19 @@
         <LabelList id="menu" translation="[24,120]" itemSize="[202,54]" itemSpacing="[0,6]" numRows="5"
             textHorizAlign="left" color="0xB4B6BEFF" focusedColor="0xFFFFFFFF" focusBitmapBlendColor="0x2B5FD9FF"
             focusFootprintBlendColor="0x2A2C33FF" font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
-        <Label id="hint" translation="[24,640]" width="202" wrap="true" font="font:SmallestSystemFont" color="0x8A8D96FF"
+        <Label id="hint" translation="[24,616]" width="202" wrap="true" font="font:SmallestSystemFont" color="0x8A8D96FF"
             text="OK: reproducir&#10;*: más acciones" />
 
-        <VideoGrid id="searchGrid" translation="[290,40]" visible="false" />
+        <!-- Buscar: barra de búsqueda, filtros (con resultados) y la cuadrícula. -->
+        <Group id="searchPanel" translation="[290,40]" visible="false">
+            <Rectangle id="barFrame" width="940" height="56" color="0x2A2C33FF" />
+            <Rectangle translation="[3,3]" width="934" height="50" color="0x1C1D21FF" />
+            <Poster translation="[20,16]" width="24" height="24" uri="pkg:/images/ic_search.png" />
+            <Label id="barText" translation="[60,0]" width="860" height="56" vertAlign="center" font="font:SmallSystemFont" color="0x8A8D96FF" />
+            <Group id="chips" translation="[0,68]" visible="false" />
+            <Label id="caption" translation="[0,72]" width="940" font="font:SmallBoldSystemFont" color="0xB4B6BEFF" text="Vistos recientemente" />
+        </Group>
+        <VideoGrid id="searchGrid" translation="[290,148]" visible="false" />
         <VideoGrid id="subsGrid" translation="[290,40]" visible="false" />
         <VideoGrid id="localGrid" translation="[290,40]" visible="false" />
 

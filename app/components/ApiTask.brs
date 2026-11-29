@@ -9,10 +9,15 @@ sub execute()
     result = { items: [], cont: "", error: "" }
 
     if op = "search"
-        result = YtSearch(UStr(request.query), UStr(request.cont), visitor)
+        result = YtSearch(UStr(request.query), UStr(request.cont), visitor, request.filters)
         if UStr(result.visitor) <> "" and visitor = "" then m.global.visitordata = result.visitor
     else if op = "channel"
         result = YtChannel(UStr(request.id), UStr(request.name), UStr(request.cont), visitor)
+    else if op = "playlist"
+        result = YtPlaylist(UStr(request.id), UStr(request.name), UStr(request.cont), visitor)
+    else if op = "suggest"
+        result = YtSuggest(UStr(request.text))
+        result.text = UStr(request.text)
     else if op = "subs"
         result = YtSubscriptions(StoreSubs())
     else if op = "player"

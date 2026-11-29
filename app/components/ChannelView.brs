@@ -22,6 +22,16 @@ sub onChannel()
     onRefresh()
 end sub
 
+sub onPlaylist()
+    playlist = m.top.playlist
+    name = UStr(playlist.name)
+    if name = "" then name = "Lista de reproducción"
+    m.grid.heading = name
+    m.grid.emptytext = "Esta lista no tiene vídeos que se puedan ver."
+    m.grid.feed = { kind: "playlist", id: UStr(playlist.id), name: name }
+    m.state.text = "Lista de reproducción · OK: reproducir · *: más acciones"
+end sub
+
 sub onRefresh()
     channel = m.top.channel
     if channel = invalid then return

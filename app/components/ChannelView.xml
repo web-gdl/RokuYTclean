@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Vídeos de un canal. -->
+<!-- Vídeos de un canal o de una lista de reproducción. -->
 <component name="ChannelView" extends="Group">
     <interface>
         <field id="active" type="boolean" alwaysNotify="true" onChange="onActive" />
         <field id="action" type="assocarray" alwaysNotify="true" />
         <!-- { id, name } -->
         <field id="channel" type="assocarray" onChange="onChannel" />
+        <!-- { id, name } de una lista de reproducción de YouTube -->
+        <field id="playlist" type="assocarray" onChange="onPlaylist" />
         <field id="refresh" type="boolean" alwaysNotify="true" onChange="onRefresh" />
     </interface>
     <script type="text/brightscript" uri="pkg:/source/Config.brs" />

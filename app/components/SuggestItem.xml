@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fila de la lista de búsqueda: icono (buscar, reciente o sugerencia) y texto. -->
+<component name="SuggestItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="onContent" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/SuggestItem.brs" />
+    <children>
+        <Poster id="icon" translation="[14,14]" width="24" height="24" />
+        <Label id="text" translation="[52,0]" width="460" height="52" vertAlign="center" font="font:SmallSystemFont" color="0xF2F2F4FF" />
+    </children>
+</component>

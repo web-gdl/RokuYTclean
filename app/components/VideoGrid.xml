@@ -2,9 +2,11 @@
 <!-- Cuadrícula de vídeos con título, estado y carga de más páginas al avanzar. -->
 <component name="VideoGrid" extends="Group">
     <interface>
-        <!-- { kind: "search" | "channel" | "subs" | "saved" | "history" | "none", ... } -->
+        <!-- { kind: "search" | "channel" | "playlist" | "subs" | "saved" | "history" | "none", ... } -->
         <field id="feed" type="assocarray" alwaysNotify="true" onChange="onFeed" />
         <field id="heading" type="string" onChange="onHeading" />
+        <!-- false: sin título; la cuadrícula empieza arriba (pantalla de inicio). -->
+        <field id="showheading" type="boolean" value="true" onChange="onShowHeading" />
         <field id="emptytext" type="string" value="No hay nada que mostrar." />
         <field id="active" type="boolean" alwaysNotify="true" onChange="onActive" />
         <field id="count" type="integer" value="0" />
@@ -17,7 +19,7 @@
     <children>
         <Label id="heading" width="940" font="font:LargeBoldSystemFont" color="0xF2F2F4FF" />
         <MarkupGrid id="grid" translation="[0,64]" itemComponentName="VideoItem" numColumns="3" numRows="2"
-            itemSize="[300,286]" itemSpacing="[20,14]" drawFocusFeedback="true" focusBitmapBlendColor="0x2B5FD9FF" />
+            itemSize="[300,250]" itemSpacing="[20,12]" drawFocusFeedback="true" focusBitmapBlendColor="0x2B5FD9FF" />
         <Label id="status" translation="[0,220]" width="940" horizAlign="center" wrap="true" font="font:MediumSystemFont" color="0xB4B6BEFF" />
     </children>
 </component>

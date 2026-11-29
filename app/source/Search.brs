@@ -20,35 +20,36 @@ function SearchDefaultFilters() as object
     return { sort: 0, date: 0, type: "video", dur: 0 }
 end function
 
-' Opciones de cada filtro, en el orden en que se muestran: { value, label }.
+' Opciones de cada filtro, en el orden en que se muestran: { value, label, short }.
+' short es el texto del botón; label, el del diálogo.
 function SearchFilterOptions(name as string) as object
     if name = "sort"
         return [
-            { value: 0, label: "Relevancia" }
-            { value: 3, label: "Popularidad (más vistos)" }
+            { value: 0, label: "Relevancia", short: "Relevancia" }
+            { value: 3, label: "Popularidad (más vistos)", short: "Popularidad" }
         ]
     else if name = "date"
         return [
-            { value: 0, label: "Cualquier fecha" }
-            { value: 1, label: "Última hora" }
-            { value: 2, label: "Hoy" }
-            { value: 3, label: "Esta semana" }
-            { value: 4, label: "Este mes" }
-            { value: 5, label: "Este año" }
+            { value: 0, label: "Cualquier fecha", short: "Cualquiera" }
+            { value: 1, label: "Última hora", short: "Última hora" }
+            { value: 2, label: "Hoy", short: "Hoy" }
+            { value: 3, label: "Esta semana", short: "Esta semana" }
+            { value: 4, label: "Este mes", short: "Este mes" }
+            { value: 5, label: "Este año", short: "Este año" }
         ]
     else if name = "type"
         return [
-            { value: "video", label: "Vídeos" }
-            { value: "live", label: "En directo" }
-            { value: "channel", label: "Canales" }
-            { value: "playlist", label: "Listas" }
+            { value: "video", label: "Vídeos", short: "Vídeos" }
+            { value: "live", label: "En directo", short: "En directo" }
+            { value: "channel", label: "Canales", short: "Canales" }
+            { value: "playlist", label: "Listas de reproducción", short: "Listas" }
         ]
     else if name = "dur"
         return [
-            { value: 0, label: "Cualquier duración" }
-            { value: 1, label: "Menos de 4 min" }
-            { value: 3, label: "De 4 a 20 min" }
-            { value: 2, label: "Más de 20 min" }
+            { value: 0, label: "Cualquier duración", short: "Cualquiera" }
+            { value: 1, label: "Menos de 4 minutos", short: "Menos de 4 min" }
+            { value: 3, label: "De 4 a 20 minutos", short: "4 a 20 min" }
+            { value: 2, label: "Más de 20 minutos", short: "Más de 20 min" }
         ]
     end if
     return []
@@ -92,6 +93,24 @@ function SearchFilterLabel(filters as object, name as string) as string
         end if
     end for
     return ""
+end function
+
+' Texto del botón de un filtro: «Prioridad: Relevancia».
+function SearchChipText(filters as object, name as string) as string
+    value = SearchNormalizeFilters(filters)[name]
+    for each option in SearchFilterOptions(name)
+        if USameKind(value, option.value)
+            if option.value = value then return SearchFilterTitle(name) + ": " + option.short
+        end if
+    end for
+    return SearchFilterTitle(name)
+end function
+
+' false si el filtro no se aplica con el tipo elegido (canales y listas solo admiten el tipo).
+function SearchFilterApplies(filters as object, name as string) as boolean
+    if name = "type" then return true
+    f = SearchNormalizeFilters(filters)
+    return not (f.type = "channel" or f.type = "playlist")
 end function
 
 ' true si el filtro está en su valor por defecto.
@@ -174,4 +193,45 @@ function SearchRows(recents as object, suggestions as object, text as string, ma
         end if
     end for
     return rows
+end function
+
+' --- Fecha de los resultados ------------------------------------------------
+
+' Antigüedad aproximada en segundos de un texto de YouTube como «hace 3 horas»,
+' «Emitido hace 2 días» o «3 hours ago». -1 si no se reconoce.
+function SearchAgeSeconds(text as dynamic) as integer
+    if not UIsStr(text) or text = "" then return -1
+    lower = LCase(text)
+    units = [
+        { words: ["segundo", "second"], secs: 1 }
+        { words: ["minuto", "minute"], secs: 60 }
+        { words: ["hora", "hour"], secs: 3600 }
+        { words: ["día", "dia", "day"], secs: 86400 }
+        { words: ["semana", "week"], secs: 604800 }
+        { words: ["mes", "month"], secs: 2592000 }
+        { words: ["año", "ano", "year"], secs: 31536000 }
+    ]
+    match = CreateObject("roRegex", "([0-9]+)\s*([^\s0-9]+)", "").Match(lower)
+    if match.Count() < 3 then return -1
+    amount = match[1].ToInt()
+    word = match[2]
+    for each unit in units
+        for each name in unit.words
+            if word.Left(name.Len()) = name then return amount * unit.secs
+        end for
+    end for
+    return -1
+end function
+
+' true si el resultado está dentro del filtro de fecha elegido. YouTube cuela a
+' veces vídeos de fuera del rango (sobre todo en «Última hora»). Lo que no tiene
+' fecha legible (directos, otro idioma) se conserva.
+function SearchKeepByDate(item as object, dateFilter as integer) as boolean
+    if dateFilter <= 0 then return true
+    limits = { "1": 3600, "2": 86400, "3": 604800, "4": 2678400, "5": 31622400 }
+    limit = limits[dateFilter.ToStr()]
+    if limit = invalid then return true
+    age = SearchAgeSeconds(item.when)
+    if age < 0 then return true
+    return age <= limit
 end function

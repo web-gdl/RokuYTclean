@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Pantalla de búsqueda: teclado de la Roku a la izquierda y, a la derecha, las
+  búsquedas recientes (sin texto) o, al escribir, las recientes que coinciden y
+  las sugerencias de YouTube.
+-->
+<component name="SearchView" extends="Group">
+    <interface>
+        <field id="active" type="boolean" alwaysNotify="true" onChange="onActive" />
+        <field id="action" type="assocarray" alwaysNotify="true" />
+        <!-- Texto con el que se abre (la última búsqueda). -->
+        <field id="initial" type="string" onChange="onInitial" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Search.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Store.brs" />
+    <script type="text/brightscript" uri="pkg:/components/SearchView.brs" />
+    <children>
+        <Rectangle width="1280" height="720" color="0x111214FF" />
+        <Label translation="[80,40]" text="Buscar en YouTube" font="font:LargeBoldSystemFont" color="0xF2F2F4FF" />
+        <Label translation="[80,92]" width="1120" font="font:SmallestSystemFont" color="0x8A8D96FF"
+            text="Escribe lo que quieres ver, o el enlace o ID de un vídeo." />
+
+        <DynamicMiniKeyboard id="keyboard" translation="[80,136]" />
+
+        <Label id="listTitle" translation="[700,136]" width="520" font="font:SmallBoldSystemFont" color="0xB4B6BEFF" />
+        <MarkupList id="list" translation="[690,176]" itemComponentName="SuggestItem" itemSize="[520,52]"
+            itemSpacing="[0,4]" numRows="9" drawFocusFeedback="true" focusBitmapBlendColor="0x2B5FD9FF"
+            vertFocusAnimationStyle="floatingFocus" />
+        <Label id="empty" translation="[700,184]" width="500" wrap="true" font="font:SmallSystemFont" color="0x8A8D96FF" />
+
+        <Label id="footer" translation="[80,668]" width="1120" font="font:SmallestSystemFont" color="0x8A8D96FF" />
+        <Timer id="debounce" duration="0.35" repeat="false" />
+    </children>
+</component>

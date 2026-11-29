@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'gauntlet/**']
   pull_request:
 
 permissions:
@@ -20,6 +20,8 @@ jobs:
         run: cd tools && npm ci
       - name: Comprobación estática (BrighterScript)
         run: tools/node_modules/.bin/bsc --project bsconfig.json
+      - name: Nodos y campos de los XML
+        run: node tests/check-xml.mjs
       - name: Pruebas de la lógica
         run: tests/run.sh
       - name: Empaquetar

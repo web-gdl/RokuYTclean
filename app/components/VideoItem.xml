@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tarjeta de un vídeo en las cuadrículas. -->
+<!-- Tarjeta de un resultado en las cuadrículas: vídeo, canal o lista de reproducción. -->
 <component name="VideoItem" extends="Group">
     <interface>
         <field id="itemContent" type="node" onChange="onContent" />
@@ -11,7 +11,6 @@
         <Rectangle id="badge" height="26" color="0x000000D0" visible="false" />
         <Label id="badgeText" height="26" vertAlign="center" font="font:SmallestBoldSystemFont" color="0xFFFFFFFF" visible="false" />
         <Label id="title" translation="[0,177]" width="300" wrap="true" maxLines="2" lineSpacing="0" font="font:SmallBoldSystemFont" color="0xF2F2F4FF" />
-        <Label id="channel" translation="[0,234]" width="300" font="font:SmallestSystemFont" color="0xB4B6BEFF" />
-        <Label id="meta" translation="[0,258]" width="300" font="font:SmallestSystemFont" color="0x8A8D96FF" />
+        <Label id="meta" translation="[0,228]" width="300" font="font:SmallestSystemFont" color="0xB4B6BEFF" />
     </children>
 </component>

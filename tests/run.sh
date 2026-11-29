@@ -7,6 +7,7 @@ OUT=/tmp/ytclean-brs
 rm -rf "$OUT" && mkdir -p "$OUT/source" "$OUT/tests"
 cp "$HERE"/app/source/Config.brs "$HERE"/app/source/Util.brs "$HERE"/app/source/Search.brs "$HERE"/app/source/Http.brs "$HERE"/app/source/Dash.brs "$HERE"/app/source/Innertube.brs "$OUT/source/"
 cp "$HERE"/tests/*.json "$HERE"/tests/*.txt "$HERE"/tests/test.brs "$OUT/tests/"
+mkdir -p "$OUT/tests/live-samples" && cp "$HERE"/tests/live-samples/* "$OUT/tests/live-samples/"
 python3 - "$HERE/app/source/Store.brs" "$OUT/source/Store.brs" <<'PY'
 import re, sys
 s = open(sys.argv[1]).read()
