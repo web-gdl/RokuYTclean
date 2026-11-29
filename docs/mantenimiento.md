@@ -6,9 +6,7 @@ YouTube cambia a menudo y no ofrece una vía oficial para esto. Lo habitual es q
 
 ### En la propia tele
 
-Tras un fallo, abre **Ajustes → Diagnóstico de la última reproducción**. Hay una línea por cada cliente de YouTube probado:
-
-```
+Tras un fallo, abre **Ajustes → Diagnóstico de reproducción y envío**. La primera línea resume el envío desde el celular (ver más abajo); después, una línea por cada cliente de YouTube probado en la última reproducción: ```
 VISIONOS: formatos 14/14 con URL · dash 403/403 · hls no · mp4 no
 IOS: formatos 0/12 con URL · dash no · hls 403 · mp4 no
 ANDROID_VR: LOGIN_REQUIRED - Sign in to confirm you're not a bot
@@ -59,6 +57,21 @@ scripts/package.sh
 ```
 
 Sube `dist/YTClean-Roku.zip` con **Replace with zip**.
+
+## Envío desde el celular
+
+La primera línea del diagnóstico dice, por ejemplo: «Recibir del celular: sesión conectada; DIAL escuchando en 192.168.1.50:9087».
+
+| Texto | Significado | Qué hacer |
+|---|---|---|
+| sesión en espera | Normal: se abre cuando un celular busca la tele o pides un código | — |
+| sesión conectando con YouTube / sin conexión con YouTube | La Roku no llega a `www.youtube.com/api/lounge` o YouTube rechaza la sesión | Revisar la red; si dura, ver «Cambios de YouTube» abajo |
+| DIAL escuchando, pero sin búsqueda SSDP | La app no pudo usar el puerto UDP 1900 en este modelo | El celular no la encontrará solo: usar el **código de TV** |
+| DIAL sin puerto libre | Los puertos 9087–9092 están ocupados | Reiniciar la Roku |
+
+Para ver lo que ve el celular, desde un ordenador de la misma red: `python3 scripts/probar-dial.py` (o con la IP de la tele).
+
+**Cambios de YouTube en el envío.** Si el celular ve la tele pero no conecta, o la sesión no pasa de «conectando», lo más probable es que YouTube haya cambiado algún parámetro del canal Lounge. Están en `CastBindPairs` (`app/source/Cast.brs`: `device`, `theme`, `app`, `mdxVersion`, `VER`…) y en `LoungeTask.brs`. La referencia más fiable es una implementación en uso, como el `LoungeService` de [Playlet](https://github.com/iBicha/playlet) (otro cliente de YouTube para Roku; licencia AGPL, solo para consultar el protocolo). Tras cambiarlo, `tests/e2e_cast.sh robustez` comprueba que la tele sigue hablando el protocolo correctamente.
 
 ## Otros fallos
 

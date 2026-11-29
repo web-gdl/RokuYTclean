@@ -501,3 +501,40 @@ function YtSponsorSegments(videoId as string) as object
     segments.SortBy("first")
     return segments
 end function
+
+' --- Sugerencias de búsqueda -------------------------------------------------
+
+' Sugerencias de YouTube para un texto a medio escribir. Solo se piden si están
+' activadas en Ajustes: el texto escrito sale hacia Google mientras se teclea.
+function YtSuggest(query as string) as object
+    locale = YtLocale()
+    url = "https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&ie=utf-8&oe=utf-8"
+    url = url + "&hl=" + locale.hl + "&gl=" + locale.gl + "&q=" + query.EncodeUriComponent()
+    response = HttpRequest("GET", url, { "User-Agent": CfgWebClient().ua }, "", 5000)
+    if response.code <> 200 then return { suggestions: [], error: "sin sugerencias" }
+    return { suggestions: YtParseSuggest(response.body, query), error: "" }
+end function
+
+' ["texto", ["sugerencia 1", "sugerencia 2", ...], ...] -> lista (máx. 8, sin
+' repetir el propio texto).
+function YtParseSuggest(body as string, query as string) as object
+    out = []
+    json = ParseJson(body)
+    if not UIsArray(json) or json.Count() < 2 or not UIsArray(json[1]) then return out
+    seen = { }
+    seen[LCase(query.Trim())] = true
+    for each entry in json[1]
+        text = ""
+        if UIsStr(entry)
+            text = entry.Trim()
+        else if UIsArray(entry) and entry.Count() > 0 and UIsStr(entry[0])
+            text = entry[0].Trim()
+        end if
+        key = LCase(text)
+        if text <> "" and not seen.DoesExist(key) and out.Count() < 8
+            seen[key] = true
+            out.Push(UTruncate(text, 60))
+        end if
+    end for
+    return out
+end function

@@ -1,49 +1,70 @@
 # Uso
 
-## Pantalla principal
+## Al abrir: «Vistos recientemente»
 
-A la izquierda está el menú; a la derecha, el contenido de la sección elegida.
+La app abre en **Inicio**, con los últimos vídeos que viste y el foco sobre el más reciente: pulsa **OK** y sigue donde lo dejaste. La barra roja bajo cada miniatura indica cuánto viste.
 
-![Resultados de búsqueda](img/buscar.png)
+![Vistos recientemente](img/inicio.png)
 
 | Sección | Qué muestra |
 |---|---|
+| **Inicio** | Los últimos 15 vídeos vistos, con su progreso. |
 | **Buscar** | Los resultados de la última búsqueda. Pulsa **OK** para buscar. |
 | **Suscripciones** | Los vídeos más recientes de los canales que sigues, del más nuevo al más antiguo. |
-| **Guardados** | Los vídeos que has guardado. |
-| **Historial** | Los últimos vídeos vistos, si lo activas en Ajustes. |
-| **Ajustes** | Calidad, SponsorBlock, Shorts, historial, país y borrado de datos. |
+| **Guardados** | Los vídeos que has guardado (hasta 30). |
+| **Ajustes** | Calidad, SponsorBlock, Shorts, historiales, sugerencias, envío desde el celular, país y borrado de datos. |
+
+Si actualizaste desde la versión 0.1.x con el historial desactivado, la primera vez la app pregunta si quieres activarlo:
+
+![Pregunta al actualizar](img/novedad.png)
 
 ## Control remoto
 
 | Botón | En las listas | En el reproductor |
 |---|---|---|
-| **OK** | Reproduce el vídeo | Pausa o reanuda |
-| **\*** | Abre las acciones del vídeo | — |
+| **OK** | Reproduce el vídeo (sigue donde lo dejaste) | Pausa o reanuda |
+| **\*** | Acciones del vídeo | — |
 | **Flechas** | Mueven el foco; Izquierda vuelve al menú | Izquierda y Derecha avanzan o retroceden |
 | **Atrás** | Vuelve al menú; en el menú, cierra la app | Cierra el vídeo |
 | **Reproducir/Pausa** | Reproduce el vídeo enfocado | Pausa o reanuda |
 | **Avance / Retroceso** | — | Avance y retroceso rápidos |
 
-## Buscar
+## Seguir viendo
 
-![Teclado de búsqueda](img/teclado.png)
-
-Elige **Buscar**, pulsa **OK**, escribe y elige **Buscar**. Solo se busca al enviar: no hay sugerencias, tendencias ni recomendaciones. Si el control tiene micrófono, el teclado de la Roku admite dictado.
-
-También puedes escribir un enlace de YouTube (`youtube.com/watch?v=…`, `youtu.be/…`, `/shorts/…`) o un ID de vídeo de 11 caracteres: se reproduce directamente.
-
-Al llegar al final de la lista se cargan más resultados.
-
-> El teclado es el del sistema de la Roku; su aspecto depende de la versión de Roku OS.
-
-## Acciones de un vídeo
+Al abrir un vídeo que ya habías empezado, la app sigue desde ese punto y lo avisa («Continuando desde 4:35»). Para empezar de cero: **\*** sobre el vídeo → **Ver desde el principio**.
 
 ![Acciones de un vídeo](img/acciones.png)
 
-Pulsa **\*** sobre cualquier vídeo:
+Cerca del final, el vídeo se da por visto y la próxima vez empieza desde el principio. Los directos no se reanudan.
 
-- **Reproducir**
+## Buscar
+
+Elige **Buscar** y pulsa **OK**. A la izquierda, el teclado; a la derecha, la lista:
+
+- Con el cuadro vacío: tus **búsquedas recientes** (las últimas 12).
+- Mientras escribes: «Buscar «lo que escribiste»», las búsquedas recientes que empiezan igual y las **sugerencias** de YouTube.
+
+![Búsqueda con sugerencias](img/buscar.png)
+
+| Botón | Qué hace |
+|---|---|
+| **Reproducir/Pausa** | Busca lo escrito |
+| **Derecha** (desde la última columna del teclado) | Va a la lista |
+| **OK** en la lista | Busca esa sugerencia o búsqueda reciente |
+| **\*** sobre una búsqueda reciente | La quita de recientes |
+| **Izquierda** en la lista | Vuelve al teclado |
+
+El último elemento, **Teclado completo**, abre el teclado del sistema de la Roku, con mayúsculas y símbolos, para escribir un enlace de YouTube (`youtube.com/watch?v=…`, `youtu.be/…`, `/shorts/…`) o un ID de vídeo: se reproduce directamente.
+
+Las sugerencias aparecen un segundo después de dejar de teclear. Si prefieres que lo que escribes no salga de la tele hasta que buscas, desactívalas en **Ajustes → Sugerencias al escribir**.
+
+## Resultados, canales y acciones
+
+![Resultados](img/resultados.png)
+
+Al llegar al final de la lista se cargan más resultados. Pulsa **\*** sobre cualquier vídeo para:
+
+- **Seguir viendo** / **Ver desde el principio** (si ya lo habías empezado)
 - **Guardar** / **Quitar de guardados**
 - **Ir a** su canal
 - **Suscribirse** / **Dejar de seguir**
@@ -56,20 +77,17 @@ Es el reproductor de la Roku, sin anuncios. Con SponsorBlock activado, al llegar
 
 Si un formato falla, la app prueba el siguiente sola: primero vídeo y audio separados en la calidad elegida (DASH), luego la lista adaptativa de YouTube (HLS) y, por último, un MP4 de 360p. Agotados los formatos de un cliente de YouTube, prueba con el siguiente (hay cuatro). Mientras tanto, bajo «Cargando...» se ve en qué paso va.
 
-### Si no se puede reproducir
-
-La app no vuelve al menú por su cuenta: se queda en una pantalla con el motivo y la lista de lo que intentó. Desde ahí:
-
-- **OK** abre el mismo vídeo en la app oficial de YouTube de la Roku (con anuncios), si está instalada.
-- **Atrás** vuelve a la lista.
-
-El mismo detalle queda en **Ajustes → Diagnóstico de la última reproducción**.
+Si no se puede reproducir, la app no vuelve al menú por su cuenta: se queda en una pantalla con el motivo y la lista de lo que intentó. **OK** abre el mismo vídeo en la app oficial de YouTube de la Roku (con anuncios), si está instalada; **Atrás** vuelve a la lista.
 
 ## Suscripciones
 
 ![Suscripciones](img/suscripciones.png)
 
 Sigue un canal desde las acciones de cualquiera de sus vídeos. No hace falta cuenta: la lista vive en la tele. Las novedades se actualizan al entrar en la sección y, como mucho, cada 10 minutos. Máximo: 40 canales.
+
+## Enviar desde el celular
+
+Con YT Clean abierta, la app de YouTube del celular la ve en **Transmitir**. Ver [Enviar desde el celular](enviar-desde-el-celular.md).
 
 ## Ajustes
 
@@ -82,23 +100,31 @@ Pulsa **OK** sobre un ajuste para cambiarlo.
 | Calidad máxima | 360p, 480p, 720p, 1080p | 720p |
 | SponsorBlock | Activado / Desactivado | Activado |
 | Shorts | Ocultos / Visibles | Ocultos |
-| Historial | Activado / Desactivado | Desactivado |
+| Historial de vídeos | Activado / Desactivado | Activado (al actualizar desde 0.1.x, la app pregunta) |
+| Historial de búsquedas | Activado / Desactivado | Activado |
+| Sugerencias al escribir | Activadas / Desactivadas | Activadas |
+| Recibir vídeos del celular | Activado / Desactivado | Activado |
+| Vincular un celular con código de TV | Muestra un código de 12 cifras | — |
+| Desvincular los celulares | Pide confirmación; la tele tendrá un código nuevo | — |
 | País o región del contenido | Automático, MX, ES, AR, CO, CL, PE, VE, EC, US | Automático (el de la Roku) |
-| Borrar guardados, suscripciones e historial | Pide confirmación | — |
-| Diagnóstico de la última reproducción | Muestra qué clientes y formatos se probaron y con qué resultado | — |
+| Borrar el historial de vídeos y búsquedas | Pide confirmación; conserva guardados y suscripciones | — |
+| Borrar todo | Historial, búsquedas, guardados, suscripciones y vínculos con celulares | — |
+| Diagnóstico de reproducción y envío | Qué se probó en la última reproducción y estado del envío desde el celular | — |
+
+Desactivar el historial deja de guardar lo que ves, pero no borra lo ya guardado: para eso, «Borrar el historial».
 
 En una tele de 720p (como muchas de 32"), 720p es la opción adecuada: pedir 1080p solo gasta más red.
 
-## Enviar un vídeo a la tele desde otro dispositivo
+## Enlace directo (ECP)
 
-La app acepta enlaces directos por el protocolo de control de Roku (ECP, puerto 8060):
+Cualquier app de tu red puede abrir un vídeo en YT Clean con el protocolo de control de Roku (puerto 8060):
 
 ```bash
-# Abre la app y reproduce el vídeo
-curl -d '' "http://IP-DE-LA-TELE:8060/launch/dev?contentId=ID_DEL_VIDEO"
+# Abre la app y reproduce el vídeo (t = segundo inicial, opcional)
+curl -d '' "http://IP-DE-LA-TELE:8060/launch/dev?contentId=ID_DEL_VIDEO&t=90"
 
 # Con la app ya abierta
 curl -d '' "http://IP-DE-LA-TELE:8060/input?contentId=ID_DEL_VIDEO"
 ```
 
-`contentId` admite el ID o el enlace completo del vídeo. Requiere **Configuración → Sistema → Configuración avanzada del sistema → Control por aplicaciones móviles** en «Predeterminado» o «Permisivo».
+`contentId` admite el ID o el enlace completo del vídeo; cualquier otra cosa se ignora. Requiere **Configuración → Sistema → Configuración avanzada del sistema → Control por aplicaciones móviles** en «Predeterminado» o «Permisivo».

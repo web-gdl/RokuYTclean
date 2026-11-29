@@ -8,6 +8,8 @@
     <children>
         <Rectangle width="300" height="169" color="0x1C1D21FF" />
         <Poster id="thumb" width="300" height="169" loadWidth="320" loadHeight="180" loadDisplayMode="scaleToZoom" />
+        <Rectangle id="track" translation="[0,164]" width="300" height="5" color="0xFFFFFF55" visible="false" />
+        <Rectangle id="progress" translation="[0,164]" width="0" height="5" color="0xE0413AFF" visible="false" />
         <Rectangle id="badge" height="26" color="0x000000D0" visible="false" />
         <Label id="badgeText" height="26" vertAlign="center" font="font:SmallestBoldSystemFont" color="0xFFFFFFFF" visible="false" />
         <Label id="title" translation="[0,177]" width="300" wrap="true" maxLines="2" lineSpacing="0" font="font:SmallBoldSystemFont" color="0xF2F2F4FF" />

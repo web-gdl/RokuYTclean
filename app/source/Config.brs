@@ -89,11 +89,22 @@ function CfgSponsorLabel(category as string) as string
     return category
 end function
 
+' Servicio Lounge de YouTube (envío desde el celular). Las pruebas automáticas
+' compilan la app con DEBUG_LOUNGE=true para redirigirlo a un servidor falso en
+' esta misma máquina; en la app publicada esa rama no existe.
+function CfgLoungeBase() as string
+    #if DEBUG_LOUNGE
+        debug = CreateObject("roRegistrySection", "ytclean").Read("debug_lounge")
+        if CreateObject("roRegex", "^http://127\.0\.0\.1:[0-9]{1,5}/api/lounge/$", "").IsMatch(debug) then return debug
+    #end if
+    return "https://www.youtube.com/api/lounge/"
+end function
+
 ' Límites de lo que se guarda: el registro de una app Roku admite 16 KB en total.
 function CfgLimits() as object
-    return { saved: 40, subs: 40, history: 15 }
+    return { saved: 30, subs: 40, history: 15, searches: 12 }
 end function
 
 function CfgVersion() as string
-    return "0.1.1"
+    return "0.2.0"
 end function

@@ -263,20 +263,6 @@ def tv(c, screen, x, y, w):
     c.rect(x + w / 2 - 24, y + h + 14, 48, 26, "#2A2C33")
     c.rect(x + w / 2 - 150, y + h + 38, 300, 8, "#2A2C33", r=4)
 
-def portada():
-    c = C(1280, 640)
-    logo(c, 72, 150, 96)
-    c.text(72, 250, "YT Clean", 56, FG, True)
-    c.text(74, 322, "para Roku TV", 30, ACC, True)
-    c.wrap(74, 380, "Vídeos de YouTube sin anuncios, sin cuenta y sin rastreo, con el reproductor de tu tele.", 20, MUTED, 420, lines=4, lh=1.45)
-    for i, t in enumerate(["Sin anuncios", "SponsorBlock", "Sin cuenta"]):
-        w = c.tw(t, 14, True) + 28
-        x = 74 + sum(c.tw(p, 14, True) + 28 + 10 for p in ["Sin anuncios", "SponsorBlock", "Sin cuenta"][:i])
-        c.rect(x, 520, w, 34, "#1F2A44", r=17)
-        c.text(x + w / 2, 537, t, 14, "#9DB8F5", True, "mm")
-    tv(c, buscar(), 560, 110, 660)
-    return c
-
 def step(c, x, y, n, title, lines):
     c.d.ellipse([x * S, y * S, (x + 44) * S, (y + 44) * S], fill=ACC)
     c.text(x + 22, y + 22, str(n), 20, "#FFFFFF", True, "mm")
@@ -287,6 +273,8 @@ def step(c, x, y, n, title, lines):
 def instalar():
     c = C(1280, 560)
     c.text(64, 40, "Instalar en una Roku en modo desarrollador", 28, FG, True)
+    home = os.path.join(OUT, "inicio.png")
+    screen = Shot(home) if os.path.exists(home) else buscar()
     # 1: mando
     step(c, 64, 110, 1, "Activa el modo desarrollador", ["En el control, desde Inicio:", "Inicio ×3, Arriba ×2,", "Derecha, Izquierda, Derecha,", "Izquierda, Derecha"])
     c.rect(150, 300, 96, 210, "#1C1D21", r=22, outline="#3A3D45", width=2)
@@ -312,7 +300,7 @@ def instalar():
     c.text(565, 449, "Install with zip", 12, "#FFFFFF", True, "mm")
     # 3: tele
     step(c, 900, 110, 3, "Listo", ["La app se abre sola y queda", "en Inicio como «YT Clean»."])
-    tv(c, buscar(), 906, 300, 300)
+    tv(c, screen, 906, 300, 300)
     arrow(c, 380, 405, 450, 405); arrow(c, 826, 405, 880, 405)
     return c
 
@@ -325,38 +313,124 @@ def box(c, x, y, w, h, title, sub=None, fill="#1C1D21", outline="#3A3D45", tc=FG
         c.text(x + w / 2, y + h / 2, title, 16, tc, True, "mm")
 
 def arquitectura():
-    c = C(1280, 640)
-    c.text(48, 32, "Cómo funciona", 28, FG, True)
-    c.text(48, 72, "Todo ocurre dentro de la Roku: no hay ningún servidor de YT Clean.", 16, MUTED)
+    c = C(1280, 760)
+    c.text(48, 30, "Cómo funciona", 28, FG, True)
+    c.text(48, 70, "Todo ocurre en la Roku: no hay ningún servidor de YT Clean.", 16, MUTED)
+    # Celular (red local)
+    c.text(48, 118, "Red local", 15, MUTED, True)
+    box(c, 48, 150, 200, 74, "Celular", "app de YouTube")
+    box(c, 48, 246, 200, 74, "Celular", "app YT Clean (Android)")
     # Roku
-    c.rect(48, 116, 800, 484, "#14151880", r=16, outline=ACC, width=2)
-    c.text(72, 134, "Roku TV  ·  app YT Clean (BrightScript + SceneGraph)", 15, "#9DB8F5", True)
-    box(c, 80, 180, 220, 70, "MainScene", "pantallas, diálogos, enlaces")
-    box(c, 80, 290, 220, 70, "Vistas", "HomeView · ChannelView")
-    box(c, 80, 400, 220, 70, "PlayerView", "reproductor + SponsorBlock")
-    box(c, 80, 510, 220, 60, "Registro (16 KB)", "guardados, canales, ajustes")
-    box(c, 380, 235, 200, 80, "ApiTask", "hilo de red")
-    box(c, 600, 180, 220, 60, "Innertube.brs", "búsqueda, canal, flujos")
-    box(c, 600, 262, 220, 60, "Dash.brs", "manifiesto H.264 + AAC")
-    box(c, 380, 400, 200, 70, "DashServerTask", "127.0.0.1:8087")
-    box(c, 600, 400, 220, 70, "Video (Roku)", "DASH · HLS · MP4")
-    arrow(c, 190, 250, 190, 288); arrow(c, 190, 360, 190, 398); arrow(c, 190, 470, 190, 508)
-    arrow(c, 300, 325, 378, 290); arrow(c, 300, 420, 378, 300)
-    arrow(c, 580, 262, 598, 215); arrow(c, 580, 285, 598, 290)
-    arrow(c, 480, 315, 480, 398); arrow(c, 580, 435, 598, 435)
+    c.rect(290, 110, 620, 620, "#14151880", r=16, outline=ACC, width=2)
+    c.text(312, 126, "Roku TV  ·  YT Clean (BrightScript + SceneGraph)", 15, "#9DB8F5", True)
+    box(c, 312, 162, 180, 66, "DialTask", "SSDP 1900 · HTTP 9087")
+    box(c, 312, 252, 180, 66, "ECP de Roku", "puerto 8060")
+    box(c, 312, 342, 180, 66, "LoungeTask", "sesión con YouTube Lounge")
+    box(c, 520, 162, 170, 66, "MainScene", "pantallas y cola")
+    box(c, 520, 252, 170, 66, "Vistas", "Inicio, Buscar, canal")
+    box(c, 520, 342, 170, 66, "PlayerView", "Video + SponsorBlock")
+    box(c, 520, 432, 170, 66, "Registro", "historial, búsquedas")
+    box(c, 718, 162, 172, 66, "ApiTask", "red en 2.º plano")
+    box(c, 718, 252, 172, 66, "Innertube.brs", "buscar, canal, flujos")
+    box(c, 718, 342, 172, 66, "Dash.brs", "manifiesto H.264")
+    box(c, 718, 432, 172, 66, "DashServerTask", "127.0.0.1:8087")
+    box(c, 312, 520, 578, 60, "Nodo Video de la Roku", "DASH · HLS · MP4 — sin el reproductor de YouTube ni sus anuncios")
+    c.text(312, 604, "La sesión con el celular solo se abre cuando un celular", 13, DIM)
+    c.text(312, 624, "busca la tele o se pide un código de TV.", 13, DIM)
+    arrow(c, 248, 187, 310, 195); arrow(c, 248, 283, 310, 285)
+    arrow(c, 492, 195, 518, 195); arrow(c, 492, 285, 518, 205); arrow(c, 492, 375, 518, 210)
+    arrow(c, 605, 228, 605, 250); arrow(c, 605, 318, 605, 340); arrow(c, 605, 408, 605, 430)
+    arrow(c, 690, 195, 716, 195); arrow(c, 803, 228, 803, 250); arrow(c, 803, 318, 803, 340); arrow(c, 803, 408, 803, 430)
+    arrow(c, 605, 498, 605, 518); arrow(c, 803, 498, 803, 518)
     # Internet
-    c.text(900, 134, "Internet", 15, MUTED, True)
-    box(c, 900, 170, 330, 74, "YouTube · InnerTube", "youtube.com/youtubei/v1  (buscar, canal, flujos)")
-    box(c, 900, 262, 330, 60, "YouTube · RSS de canales", "novedades de las suscripciones")
-    box(c, 900, 340, 330, 60, "SponsorBlock", "sponsor.ajay.app  (4 caracteres del hash)")
-    box(c, 900, 418, 330, 60, "googlevideo.com", "vídeo y audio")
-    box(c, 900, 496, 330, 60, "i.ytimg.com", "miniaturas de las cuadrículas")
-    arrow(c, 820, 200, 898, 200); arrow(c, 820, 214, 898, 285); arrow(c, 820, 228, 898, 362)
-    arrow(c, 820, 440, 898, 447)
+    c.text(950, 118, "Internet", 15, MUTED, True)
+    rows = [("YouTube · InnerTube", "buscar, canal, flujos"), ("YouTube · Lounge", "órdenes del celular"),
+            ("Sugerencias", "suggestqueries.google.com"), ("RSS de canales", "suscripciones"),
+            ("SponsorBlock", "4 caracteres del hash"), ("googlevideo.com", "vídeo y audio"), ("i.ytimg.com", "miniaturas")]
+    for i, (title, sub) in enumerate(rows):
+        box(c, 950, 150 + i * 80, 290, 64, title, sub)
+    arrow(c, 890, 285, 948, 182); arrow(c, 890, 300, 948, 342, DIM, 1.5, 7)
+    arrow(c, 890, 550, 948, 582, DIM, 1.5, 7)
+    c.text(312, 664, "LoungeTask habla con «YouTube · Lounge»; el resto de la red pasa por ApiTask.", 13, DIM)
     return c
 
+
+def phone(c, x, y, w, h):
+    c.rect(x, y, w, h, "#050506", r=26)
+    c.rect(x, y, w, h, None, r=26, outline="#3A3D45", width=2)
+    sx, sy, sw, sh = x + 10, y + 30, w - 20, h - 60
+    c.rect(sx, sy, sw, sh, "#18191C", r=10)
+    return sx, sy, sw, sh
+
+
+def cast_icon(c, x, y, s, color):
+    c.rect(x, y, s, s * 0.75, None, r=3, outline=color, width=2)
+    for k in range(3):
+        r = s * (0.18 + 0.16 * k)
+        c.d.arc([(x - r) * S, (y + s * 0.75 - r) * S, (x + r) * S, (y + s * 0.75 + r) * S], 270, 360, fill=color, width=int(2 * S))
+
+
+def celular(shot_player=None):
+    c = C(1280, 620)
+    c.text(64, 36, "Enviar un vídeo desde el celular", 28, FG, True)
+    c.text(64, 78, "Con YT Clean abierta en la tele y el celular en la misma red Wi-Fi.", 16, MUTED)
+    sx, sy, sw, sh = phone(c, 90, 130, 250, 450)
+    thumb(c, sx, sy, sw, sw * 9 / 16, 0)
+    c.wrap(sx + 12, sy + sw * 9 / 16 + 14, "Arpegios para empezar: lección 1", 14, FG, sw - 24, True)
+    cast_icon(c, sx + sw - 34, sy + 10, 22, "#FFFFFF")
+    c.rect(sx, sy + 190, sw, sh - 190, "#24262C", r=10)
+    c.text(sx + 16, sy + 214, "Transmitir a", 14, MUTED, True)
+    c.rect(sx + 8, sy + 240, sw - 16, 44, "#2B5FD9", r=8)
+    cast_icon(c, sx + 18, sy + 252, 18, "#FFFFFF")
+    c.text(sx + 48, sy + 262, "YT Clean (Sala)", 15, "#FFFFFF", True, "lm")
+    c.text(sx + 48, sy + 312, "Roku TV (YouTube)", 14, MUTED, False, "lm")
+    c.text(sx + 48, sy + 352, "Vincular con código", 14, MUTED, False, "lm")
+    arrow(c, 370, 355, 470, 355, ACC, 4, 14)
+    screen = shot_player or reproductor()
+    tv(c, screen, 500, 120, 560)
+    steps = ["1  Abre YT Clean en la tele.", "2  En la app de YouTube, toca Transmitir (en YT Clean: Más > Enviar a Roku).",
+             "3  Elige «YT Clean (…)»: el vídeo se ve sin anuncios y el celular lo controla."]
+    for i, t in enumerate(steps):
+        c.text(500, 520 + i * 28, t, 16, FG if i == 0 else MUTED, i == 0)
+    return c
+
+
+def portada(shot):
+    c = C(1280, 640)
+    logo(c, 72, 150, 96)
+    c.text(72, 250, "YT Clean", 56, FG, True)
+    c.text(74, 322, "para Roku TV", 30, ACC, True)
+    c.wrap(74, 380, "Vídeos de YouTube sin anuncios y sin cuenta, con el reproductor de tu tele.", 20, MUTED, 420, lines=4, lh=1.45)
+    tags = ["Sin anuncios", "Envío desde el celular", "SponsorBlock"]
+    x = 74
+    for t in tags:
+        w = c.tw(t, 14, True) + 28
+        c.rect(x, 520, w, 34, "#1F2A44", r=17)
+        c.text(x + w / 2, 537, t, 14, "#9DB8F5", True, "mm")
+        x += w + 10
+    tv(c, shot, 560, 110, 660)
+    return c
+
+
+class Shot(C):
+    def __init__(self, path):
+        im = Image.open(path).convert("RGB").resize((1280 * S, 720 * S), Image.LANCZOS)
+        self.w, self.h, self.im = 1280, 720, im
+        self.d = ImageDraw.Draw(self.im, "RGBA")
+
+
 if __name__ == "__main__":
-    for name, fn in [("portada", portada), ("buscar", buscar), ("teclado", teclado), ("acciones", acciones),
-                     ("suscripciones", suscripciones), ("ajustes", ajustes), ("reproductor", reproductor),
-                     ("instalar", instalar), ("arquitectura", arquitectura)]:
+    import shutil
+    shots = sys.argv[1] if len(sys.argv) > 1 else None
+    real = ["inicio", "buscar", "buscar-recientes", "resultados", "acciones", "suscripciones", "ajustes", "codigo-tv", "conectado"]
+    if shots:
+        for name in real:
+            src = os.path.join(shots, name + ".png")
+            if os.path.exists(src):
+                shutil.copy(src, os.path.join(OUT, name + ".png"))
+                print("ok", name + ".png (captura real)")
+    inicio = os.path.join(OUT, "inicio.png")
+    if os.path.exists(inicio):
+        portada(Shot(inicio)).save("portada.png")
+    for name, fn in [("reproductor", reproductor), ("instalar", instalar), ("arquitectura", arquitectura), ("celular", celular)]:
         fn().save(name + ".png")

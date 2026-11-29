@@ -1,13 +1,16 @@
-' Secciones del menú, en orden.
+' Pantalla principal: menú a la izquierda y, a la derecha, la sección elegida.
+' Al abrir la app se muestra «Inicio» con los vídeos vistos recientemente.
+
 function sections() as object
-    return ["Buscar", "Suscripciones", "Guardados", "Historial", "Ajustes"]
+    return ["Inicio", "Buscar", "Suscripciones", "Guardados", "Ajustes"]
 end function
 
 sub init()
     m.menu = m.top.findNode("menu")
+    m.recentGrid = m.top.findNode("recentGrid")
     m.searchGrid = m.top.findNode("searchGrid")
     m.subsGrid = m.top.findNode("subsGrid")
-    m.localGrid = m.top.findNode("localGrid")
+    m.savedGrid = m.top.findNode("savedGrid")
     m.settingsPanel = m.top.findNode("settingsPanel")
     m.settings = m.top.findNode("settings")
     m.settingsNote = m.top.findNode("settingsNote")
@@ -19,25 +22,30 @@ sub init()
     end for
     m.menu.content = content
 
-    m.section = -1
+    m.section = ""
     m.area = "menu"
     m.query = ""
     m.subsLoaded = 0
     m.subsDirty = true
+    m.settingKeys = []
 
+    m.recentGrid.heading = "Vistos recientemente"
     m.searchGrid.heading = "Buscar"
-    m.searchGrid.emptytext = "Pulsa OK para buscar un vídeo o pegar un enlace de YouTube."
+    m.searchGrid.emptytext = "Pulsa OK para buscar un vídeo."
     m.searchGrid.feed = { kind: "none" }
     m.subsGrid.heading = "Suscripciones"
+    m.savedGrid.heading = "Guardados"
 
-    for each grid in [m.searchGrid, m.subsGrid, m.localGrid]
+    for each grid in [m.recentGrid, m.searchGrid, m.subsGrid, m.savedGrid]
         grid.observeField("action", "onGridAction")
     end for
     m.menu.observeField("itemFocused", "onMenuFocused")
     m.menu.observeField("itemSelected", "onMenuSelected")
     m.settings.observeField("itemSelected", "onSettingSelected")
 
-    showSection(0)
+    showSection("Inicio")
+    ' Con historial, la app abre directamente sobre el último vídeo visto.
+    if m.recentGrid.count > 0 then m.area = "grid"
 end sub
 
 sub onGridAction(event as object)
@@ -46,8 +54,11 @@ end sub
 
 sub onActive()
     if not m.top.active then return
-    if m.area = "grid" and currentGrid() <> invalid and currentGrid().count > 0
-        currentGrid().active = true
+    ' Al volver del reproductor, «Vistos recientemente» se pone al día.
+    if m.section = "Inicio" then loadRecent()
+    grid = currentGrid()
+    if m.area = "grid" and grid <> invalid and grid.count > 0
+        grid.active = true
     else if m.area = "settings"
         m.settings.setFocus(true)
     else
@@ -57,40 +68,45 @@ sub onActive()
 end sub
 
 function currentGrid() as dynamic
-    if m.section = 0 then return m.searchGrid
-    if m.section = 1 then return m.subsGrid
-    if m.section = 2 or m.section = 3 then return m.localGrid
+    if m.section = "Inicio" then return m.recentGrid
+    if m.section = "Buscar" then return m.searchGrid
+    if m.section = "Suscripciones" then return m.subsGrid
+    if m.section = "Guardados" then return m.savedGrid
     return invalid
 end function
 
 sub onMenuFocused()
-    showSection(m.menu.itemFocused)
+    showSection(sections()[m.menu.itemFocused])
 end sub
 
-sub showSection(index as integer)
-    if index = m.section then return
-    m.section = index
-    m.searchGrid.visible = (index = 0)
-    m.subsGrid.visible = (index = 1)
-    m.localGrid.visible = (index = 2 or index = 3)
-    m.settingsPanel.visible = (index = 4)
+sub showSection(name as string)
+    if name = m.section then return
+    m.section = name
+    m.recentGrid.visible = (name = "Inicio")
+    m.searchGrid.visible = (name = "Buscar")
+    m.subsGrid.visible = (name = "Suscripciones")
+    m.savedGrid.visible = (name = "Guardados")
+    m.settingsPanel.visible = (name = "Ajustes")
 
-    if index = 1
+    if name = "Inicio"
+        loadRecent()
+    else if name = "Suscripciones"
         loadSubscriptions(false)
-    else if index = 2
-        m.localGrid.heading = "Guardados"
-        m.localGrid.emptytext = "Aún no has guardado ningún vídeo. Pulsa * sobre un vídeo y elige «Guardar»."
-        m.localGrid.feed = { kind: "saved" }
-    else if index = 3
-        m.localGrid.heading = "Historial"
-        if StoreSettings().history
-            m.localGrid.emptytext = "Todavía no has visto ningún vídeo."
-        else
-            m.localGrid.emptytext = "El historial está desactivado. Puedes activarlo en Ajustes."
-        end if
-        m.localGrid.feed = { kind: "history" }
-    else if index = 4
+    else if name = "Guardados"
+        m.savedGrid.emptytext = "Aún no has guardado ningún vídeo. Pulsa * sobre un vídeo y elige «Guardar»."
+        m.savedGrid.feed = { kind: "saved" }
+    else if name = "Ajustes"
         renderSettings(0)
+    end if
+end sub
+
+sub loadRecent()
+    if StoreSettings().history
+        m.recentGrid.emptytext = "Aquí aparecerán los últimos vídeos que veas. Baja hasta «Buscar» y pulsa OK para empezar."
+        m.recentGrid.feed = { kind: "history" }
+    else
+        m.recentGrid.emptytext = "El historial está desactivado. Puedes activarlo en Ajustes."
+        m.recentGrid.feed = { kind: "none" }
     end if
 end sub
 
@@ -110,8 +126,7 @@ sub loadSubscriptions(force as boolean)
 end sub
 
 sub onMenuSelected()
-    index = m.menu.itemSelected
-    if index = 0
+    if sections()[m.menu.itemSelected] = "Buscar"
         m.top.action = { act: "search" }
     else
         enterPanel()
@@ -119,7 +134,7 @@ sub onMenuSelected()
 end sub
 
 sub enterPanel()
-    if m.section = 4
+    if m.section = "Ajustes"
         m.area = "settings"
         m.settings.setFocus(true)
         return
@@ -128,7 +143,7 @@ sub enterPanel()
     if grid <> invalid and grid.count > 0
         m.area = "grid"
         grid.active = true
-    else if m.section = 0
+    else if m.section = "Buscar" or m.section = "Inicio"
         m.top.action = { act: "search" }
     end if
 end sub
@@ -141,28 +156,30 @@ end sub
 sub onQuery()
     m.query = m.top.query
     if m.query = "" then return
-    m.menu.jumpToItem = 0
-    showSection(0)
+    m.menu.jumpToItem = 1
+    showSection("Buscar")
     m.searchGrid.heading = "Resultados de «" + UTruncate(m.query, 40) + "»"
     m.searchGrid.emptytext = "No se encontró ningún vídeo."
     m.searchGrid.feed = { kind: "search", query: m.query }
     m.area = "grid"
-    m.searchGrid.active = true
+    if m.top.active then m.searchGrid.active = true
 end sub
 
 sub onRefresh()
     m.subsDirty = true
-    if m.section = 2
-        m.localGrid.feed = { kind: "saved" }
-    else if m.section = 3
-        m.localGrid.feed = { kind: "history" }
-    else if m.section = 1
+    if m.section = "Guardados"
+        m.savedGrid.feed = { kind: "saved" }
+    else if m.section = "Inicio"
+        loadRecent()
+    else if m.section = "Suscripciones"
         loadSubscriptions(true)
+    else if m.section = "Ajustes"
+        renderSettings(m.settings.itemFocused)
     end if
     ' Si la lista se quedó vacía, el foco vuelve al menú.
     if m.top.active and m.area = "grid"
         grid = currentGrid()
-        if grid = invalid or (grid.count = 0 and m.section <> 1) then focusMenu()
+        if grid = invalid or (grid.count = 0 and m.section <> "Suscripciones") then focusMenu()
     end if
 end sub
 
@@ -183,59 +200,77 @@ sub renderSettings(focusIndex as integer)
     if settings.region <> "" then region = settings.region
     shorts = "Ocultos"
     if settings.shorts then shorts = "Visibles"
+    suggest = "Desactivadas"
+    if settings.suggest then suggest = "Activadas"
     rows = [
-        "Calidad máxima:  " + settings.quality.ToStr() + "p"
-        "SponsorBlock (saltar patrocinios):  " + onOff(settings.sponsor)
-        "Shorts:  " + shorts
-        "Historial:  " + onOff(settings.history)
-        "País o región del contenido:  " + region
-        "Borrar guardados, suscripciones e historial"
-        "Diagnóstico de la última reproducción"
-        "Acerca de YT Clean"
+        ["quality", "Calidad máxima:  " + settings.quality.ToStr() + "p"]
+        ["sponsor", "SponsorBlock (saltar patrocinios):  " + onOff(settings.sponsor)]
+        ["shorts", "Shorts:  " + shorts]
+        ["history", "Historial de vídeos:  " + onOff(settings.history)]
+        ["searches", "Historial de búsquedas:  " + onOff(settings.searches)]
+        ["suggest", "Sugerencias al escribir:  " + suggest]
+        ["cast", "Recibir vídeos del celular:  " + onOff(settings.cast)]
+        ["pair", "Vincular un celular con código de TV"]
+        ["unlink", "Desvincular los celulares"]
+        ["region", "País o región del contenido:  " + region]
+        ["clearhistory", "Borrar el historial de vídeos y búsquedas"]
+        ["clear", "Borrar todo (también guardados, suscripciones y vínculos)"]
+        ["diag", "Diagnóstico de reproducción y envío"]
+        ["about", "Acerca de YT Clean"]
     ]
+    m.settingKeys = []
     content = CreateObject("roSGNode", "ContentNode")
     for each row in rows
+        m.settingKeys.Push(row[0])
         entry = content.createChild("ContentNode")
-        entry.title = row
+        entry.title = row[1]
     end for
     m.settings.content = content
+    if focusIndex < 0 or focusIndex >= rows.Count() then focusIndex = 0
     m.settings.jumpToItem = focusIndex
-    limits = CfgLimits()
-    m.settingsNote.text = "Todo se guarda solo en esta Roku: hasta " + limits.saved.ToStr() + " vídeos guardados, " + limits.subs.ToStr() + " canales y " + limits.history.ToStr() + " vídeos de historial. Sin cuenta, sin anuncios y sin rastreo."
+    m.settingsNote.text = "Historial, búsquedas, guardados y suscripciones se quedan en esta Roku. Sin cuenta y sin anuncios."
 end sub
 
 sub onSettingSelected()
     index = m.settings.itemSelected
+    if index < 0 or index >= m.settingKeys.Count() then return
+    key = m.settingKeys[index]
     settings = StoreSettings()
-    if index = 0
+    if key = "quality"
         options = [360, 480, 720, 1080]
         position = 0
         for i = 0 to options.Count() - 1
             if options[i] = settings.quality then position = i
         end for
         settings.quality = options[(position + 1) mod options.Count()]
-    else if index = 1
+    else if key = "sponsor"
         settings.sponsor = not settings.sponsor
-    else if index = 2
+    else if key = "shorts"
         settings.shorts = not settings.shorts
         m.subsDirty = true
-    else if index = 3
+    else if key = "history"
         settings.history = not settings.history
-    else if index = 4
+        if not settings.history then m.top.action = { act: "toast", text: "Ya no se guarda lo que ves. Para quitar lo ya guardado: «Borrar el historial»." }
+    else if key = "searches"
+        settings.searches = not settings.searches
+    else if key = "suggest"
+        settings.suggest = not settings.suggest
+    else if key = "cast"
+        settings.cast = not settings.cast
+        StoreSaveSettings(settings)
+        renderSettings(index)
+        m.top.action = { act: "castsetting" }
+        return
+    else if key = "region"
         options = regions()
         position = 0
         for i = 0 to options.Count() - 1
             if options[i] = settings.region then position = i
         end for
         settings.region = options[(position + 1) mod options.Count()]
-    else if index = 5
-        m.top.action = { act: "confirmclear" }
-        return
-    else if index = 6
-        m.top.action = { act: "diag" }
-        return
-    else if index = 7
-        m.top.action = { act: "about" }
+    else
+        acts = { pair: "paircode", unlink: "unlink", clearhistory: "clearhistory", clear: "confirmclear", diag: "diag", about: "about" }
+        m.top.action = { act: acts[key] }
         return
     end if
     StoreSaveSettings(settings)

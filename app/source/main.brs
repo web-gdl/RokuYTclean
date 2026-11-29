@@ -1,7 +1,8 @@
 ' YT Clean para Roku: arranque de la app y enlaces directos (ECP).
 '
 ' Enlace directo: POST http://IP-DE-LA-ROKU:8060/launch/dev?contentId=ID_DEL_VIDEO
-' abre la app y reproduce ese vídeo. Con la app ya abierta, /input?contentId=ID.
+' abre la app y reproduce ese vídeo (con &t=SEGUNDOS, desde ese punto). Con la
+' app ya abierta, /input?contentId=ID.
 
 sub Main(args as dynamic)
     screen = CreateObject("roSGScreen")
@@ -35,5 +36,7 @@ sub MainDeepLink(scene as object, args as dynamic)
     if contentId = invalid then return
     text = contentId.ToStr().Trim()
     if text = "" then return
-    scene.deeplink = { id: text }
+    start = args["t"]
+    if start = invalid then start = "0"
+    scene.deeplink = { id: text, t: UInt(start) }
 end sub

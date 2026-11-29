@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sesión con el servicio «Lounge» de YouTube: por ahí llegan las órdenes del
+     celular (reproducir, pausa, adelantar...) y se le informa del estado. Solo
+     se conecta cuando se pide (un celular la busca por DIAL o se genera un
+     código de vinculación). -->
+<component name="LoungeTask" extends="Task">
+    <interface>
+        <!-- Entradas -->
+        <field id="devicename" type="string" value="YT Clean" />
+        <field id="deviceid" type="string" value="" />
+        <field id="wanted" type="boolean" alwaysNotify="true" />
+        <field id="coderequest" type="boolean" alwaysNotify="true" />
+        <field id="reset" type="boolean" alwaysNotify="true" />
+        <!-- { code, time, dur, videoid, index, listid, hasprev, hasnext } -->
+        <field id="outgoing" type="assocarray" alwaysNotify="true" />
+        <!-- Salidas -->
+        <field id="status" type="string" value="idle" />
+        <field id="screenid" type="string" value="" />
+        <field id="token" type="string" value="" />
+        <field id="command" type="assocarray" alwaysNotify="true" />
+        <field id="coderesult" type="assocarray" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Store.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Http.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Cast.brs" />
+    <script type="text/brightscript" uri="pkg:/components/LoungeTask.brs" />
+</component>

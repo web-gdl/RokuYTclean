@@ -86,6 +86,8 @@ sub appendItems(items as object)
                 dur: UStr(item.dur)
                 live: UTrue(item.live)
                 meta: UJoin([UStr(item.views), UStr(item.when)])
+                pos: UInt(item.pos)
+                len: UInt(item.len)
             }
             node = content.createChild("ContentNode")
             node.title = entry.title

@@ -1,5 +1,31 @@
 # Novedades
 
+## 0.2.0 — 29-nov-2026
+
+**Nuevo**
+
+- **Vistos recientemente al abrir.** La app abre en Inicio con los últimos 15 vídeos vistos y el foco en el más reciente. Barra de progreso en cada miniatura y **seguir donde lo dejaste** (aviso «Continuando desde…»; **\*** → «Ver desde el principio»). Los directos no se reanudan.
+- **Búsqueda nueva.** Pantalla propia con teclado, **búsquedas recientes** (12, en la tele, se quitan con **\***) y **sugerencias** de YouTube mientras escribes (1 s tras la última tecla; no se envían enlaces ni ID). «Teclado completo» para enlaces e ID de vídeo.
+- **Enviar desde el celular (DIAL + Lounge).** Con YT Clean abierta, la app de YouTube del celular la ve en **Transmitir**: el vídeo se ve sin anuncios y el celular controla pausa, posición, cola, siguiente/anterior y detener. También **Vincular con código de TV** (permanente) y **Desvincular los celulares**.
+- **App YT Clean de Android:** cambio preparado para que «Enviar a Roku» abra YT Clean en la tele (con ECP) y siga en el mismo punto; se publica en su repositorio.
+- Ajustes: historial de vídeos, historial de búsquedas, sugerencias, recibir del celular, vincular/desvincular, borrar solo el historial. Diagnóstico ampliado con el estado del envío.
+- `scripts/probar-dial.py`: comprueba desde un ordenador que la tele responde como la verá el celular.
+
+**Cambios**
+
+- El historial viene **activado** en instalaciones nuevas. Al actualizar desde 0.1.x con el historial desactivado, la app **pregunta una vez** antes de activarlo.
+- Guardados: máximo 30 (antes 40) y títulos de hasta 60 caracteres, para no llenar los 16 KB del registro. Si algo no cabe, se recorta el historial y se avisa.
+- Enlaces directos (ECP): admiten `&t=SEGUNDOS`; se ignora un `contentId` que no sea un vídeo.
+- El servidor interno del manifiesto responde también a `HEAD`.
+
+**Calidad**
+
+- Pruebas con el intérprete brs-engine (registro real, `roByteArray`), ~200 comprobaciones.
+- Prueba de punta a punta del envío desde el celular en el simulador, contra un servidor Lounge falso.
+- Capturas de la documentación generadas con la app real en el simulador.
+- Revisión independiente en tres rondas (protocolo, ejecución en Roku, seguridad/privacidad). Entre lo corregido: el servidor DIAL rechaza páginas web y nombres que no son la IP de la tele, no se bloquea y cierra conexiones colgadas; la sesión con YouTube no se rinde, detecta respuestas atascadas, envía de uno en uno y no se cierra con un vídeo en curso; la lista de vídeos enviados conserva la posición al cambiar la cola.
+
+
 ## 0.1.1 — 15-nov-2026
 
 Corrige que, al reproducir, la app mostrara «Cargando...» y volviera al menú sin reproducir ni avisar.

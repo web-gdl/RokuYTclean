@@ -5,6 +5,8 @@ sub init()
     m.title = m.top.findNode("title")
     m.channel = m.top.findNode("channel")
     m.meta = m.top.findNode("meta")
+    m.track = m.top.findNode("track")
+    m.progress = m.top.findNode("progress")
 end sub
 
 sub onContent()
@@ -17,6 +19,19 @@ sub onContent()
     m.title.text = content.title
     m.channel.text = item.channel
     m.meta.text = item.meta
+
+    ' Barra de lo ya visto (solo en «Vistos recientemente»).
+    seen = false
+    if item.pos <> invalid and item.len <> invalid
+        if item.pos > 0 and item.len > 0
+            fraction = item.pos / item.len
+            if fraction > 1 then fraction = 1
+            m.progress.width = Int(300 * fraction)
+            seen = m.progress.width >= 3
+        end if
+    end if
+    m.track.visible = seen
+    m.progress.visible = seen
 
     text = item.dur
     color = "0x000000D0"

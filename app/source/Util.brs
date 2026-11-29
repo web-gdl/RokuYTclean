@@ -12,6 +12,11 @@ function UTrue(value as dynamic) as boolean
     return value
 end function
 
+function UIsBool(value as dynamic) as boolean
+    if value = invalid then return false
+    return GetInterface(value, "ifBoolean") <> invalid
+end function
+
 function UIsAA(value as dynamic) as boolean
     return type(value) = "roAssociativeArray"
 end function
@@ -158,4 +163,20 @@ end function
 
 function UThumb(videoId as string) as string
     return "https://i.ytimg.com/vi/" + videoId + "/mqdefault.jpg"
+end function
+
+' 332 -> "5:32"; 3723 -> "1:02:03".
+function UClock(seconds as integer) as string
+    if seconds < 0 then seconds = 0
+    hours = Int(seconds / 3600)
+    minutes = Int((seconds - hours * 3600) / 60)
+    rest = seconds - hours * 3600 - minutes * 60
+    tail = rest.ToStr()
+    if rest < 10 then tail = "0" + tail
+    if hours > 0
+        middle = minutes.ToStr()
+        if minutes < 10 then middle = "0" + middle
+        return hours.ToStr() + ":" + middle + ":" + tail
+    end if
+    return minutes.ToStr() + ":" + tail
 end function

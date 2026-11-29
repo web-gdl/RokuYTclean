@@ -28,7 +28,7 @@ La app se abre sola. Después la encontrarás al final de la pantalla de Inicio 
 
 ## Actualizar
 
-Descarga el ZIP nuevo y repite el paso 3 con **Replace with zip**. Los guardados, las suscripciones y los ajustes se conservan.
+Descarga el ZIP nuevo y repite el paso 3 con **Replace with zip**. Los guardados, las suscripciones y los ajustes se conservan. Al pasar de 0.1.x a 0.2, si tenías el historial desactivado, la app pregunta una vez si quieres activarlo (para abrir en «Vistos recientemente»).
 
 ## Desinstalar
 
@@ -44,6 +44,7 @@ En `http://IP-DE-LA-TELE`, pulsa **Delete**. O en la tele: enfoca la app, pulsa 
 | Desapareció otra app de desarrollador | Es normal: la Roku solo guarda una. |
 | La app se cierra al abrir o no reproduce | Mira el registro con `telnet IP-DE-LA-TELE 8085` y [abre una incidencia](https://github.com/web-gdl/RokuYTclean/issues) con el texto del error. |
 | «No hay conexión con YouTube» | La tele no tiene Internet o un filtro de la red bloquea `youtube.com`. |
+| El celular no ve «YT Clean» al transmitir | Ver [Enviar desde el celular](enviar-desde-el-celular.md#si-no-funciona). |
 | Un vídeo concreto no se reproduce | Los vídeos «para niños», con restricción de edad o de pago no están disponibles sin cuenta. |
 
 Si dejan de funcionar todos los vídeos a la vez, casi siempre es un cambio de YouTube: ver [mantenimiento](mantenimiento.md).

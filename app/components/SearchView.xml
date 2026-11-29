@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Búsqueda: teclado a la izquierda; a la derecha, búsquedas recientes (con el
+     cuadro vacío) o sugerencias mientras se escribe. -->
+<component name="SearchView" extends="Group">
+    <interface>
+        <field id="active" type="boolean" alwaysNotify="true" onChange="onActive" />
+        <field id="action" type="assocarray" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Store.brs" />
+    <script type="text/brightscript" uri="pkg:/components/SearchView.brs" />
+    <children>
+        <Rectangle width="1280" height="720" color="0x111214FF" />
+        <Label translation="[80,40]" text="Buscar en YouTube" font="font:LargeBoldSystemFont" color="0xF2F2F4FF" />
+        <MiniKeyboard id="keyboard" translation="[80,108]" />
+        <Label id="listTitle" translation="[560,108]" width="640" font="font:SmallBoldSystemFont" color="0x8A8D96FF" />
+        <LabelList id="list" vertFocusAnimationStyle="floatingFocus" translation="[560,148]" itemSize="[640,46]" itemSpacing="[0,4]" numRows="10"
+            textHorizAlign="left" color="0xD6D8DEFF" focusedColor="0xFFFFFFFF" focusBitmapBlendColor="0x2B5FD9FF"
+            focusFootprintBlendColor="0x2A2C33FF" font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
+        <Label id="hint" translation="[80,664]" width="1120" font="font:SmallestSystemFont" color="0x8A8D96FF" />
+        <Timer id="debounce" duration="1.0" repeat="false" />
+    </children>
+</component>

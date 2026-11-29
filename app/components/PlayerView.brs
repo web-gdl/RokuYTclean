@@ -29,6 +29,10 @@ sub init()
     m.serial = 0
     m.lastSkip = -1
     m.skipClock = CreateObject("roTimespan")
+    m.start = 0
+    m.saveClock = CreateObject("roTimespan")
+    m.lastPosition = 0
+    m.pendingSeek = -1
 
     m.video.notificationInterval = 0.5
     m.video.observeField("state", "onState")
@@ -41,9 +45,59 @@ sub onActive()
     if m.top.active
         if m.failed then m.top.setFocus(true) else m.video.setFocus(true)
     else
+        saveProgress()
         m.reqid = m.reqid + 1
         m.watchTimer.control = "stop"
         m.video.control = "stop"
+    end if
+end sub
+
+function isLive() as boolean
+    if m.info = invalid then return false
+    return UTrue(m.info.live)
+end function
+
+' Guarda por dónde va el vídeo para «Vistos recientemente».
+sub saveProgress()
+    if not m.started or m.item = invalid or isLive() then return
+    duration = Int(m.video.duration)
+    if duration <= 0 then return
+    StoreSetProgress(m.item.id, Int(m.video.position), duration)
+    m.saveClock.Mark()
+end sub
+
+' Informa del estado al celular (si hay alguno conectado, la escena lo reenvía).
+sub emitState(code as integer)
+    if m.item = invalid then return
+    duration = 0
+    if m.started then duration = Int(m.video.duration)
+    if duration <= 0 and m.info <> invalid then duration = UInt(m.info.duration)
+    position = 0.0
+    if m.started then position = m.video.position
+    m.lastPosition = position
+    m.top.caststate = { code: code, time: position, dur: duration, videoid: m.item.id }
+end sub
+
+sub onRemote()
+    command = m.top.remote
+    if command = invalid then return
+    kind = UStr(command.type)
+    if kind = "pause"
+        if m.started then m.video.control = "pause"
+    else if kind = "play"
+        if m.started
+            if m.video.state = "paused" then m.video.control = "resume"
+        end if
+    else if kind = "seek"
+        if m.started
+            m.video.seek = UInt(command.time)
+        else
+            m.pendingSeek = UInt(command.time)
+        end if
+    else if kind = "speed"
+        if m.started and m.video.hasField("playbackSpeed") and not isLive()
+            m.video.playbackSpeed = command.speed
+        end if
     end if
 end sub
 
@@ -57,7 +111,10 @@ sub onItem()
     m.log = []
     m.info = invalid
     m.current = invalid
+    m.start = UInt(m.item.start)
+    m.pendingSeek = -1
     requestStreams()
+    emitState(3)
     if StoreSettings().sponsor
         task = CreateObject("roSGNode", "ApiTask")
         task.observeField("result", "onSponsor")
@@ -126,6 +183,8 @@ end sub
 
 sub showFailure()
     m.failed = true
+    ' El celular deja de mostrar «cargando».
+    emitState(-1)
     m.watchTimer.control = "stop"
     message = m.lastError
     if message = "" then message = "No se pudo reproducir este vídeo."
@@ -173,7 +232,11 @@ sub playSource()
         content.url = source.url
         content.streamformat = "mp4"
     end if
-    if UTrue(m.info.live) then content.live = true
+    if UTrue(m.info.live)
+        content.live = true
+    else if m.start > 0
+        content.playStart = m.start
+    end if
 
     ' YouTube solo sirve el vídeo al mismo cliente que lo pidió: el reproductor
     ' debe presentarse con su mismo User-Agent.
@@ -212,11 +275,18 @@ end sub
 
 sub onState()
     state = m.video.state
+    if m.started and (state = "playing" or state = "paused" or state = "buffering") then emitState(CastStateCode(state))
+    if m.started and state = "paused" then saveProgress()
     if state = "playing"
         m.watchTimer.control = "stop"
         m.overlay.visible = false
         if not m.started
             m.started = true
+            m.saveClock.Mark()
+            if m.pendingSeek >= 0
+                m.video.seek = m.pendingSeek
+                m.pendingSeek = -1
+            end if
             if m.current <> invalid then note("Reproduciendo con " + UStr(m.current.client) + " " + UStr(m.current.kind))
             entry = {
                 id: m.item.id
@@ -226,7 +296,9 @@ sub onState()
                 dur: UStr(m.item.dur)
             }
             if entry.title = "" then entry.title = UStr(m.item.title)
+            if entry.dur = "" and not isLive() and UInt(m.info.duration) > 0 then entry.dur = UClock(UInt(m.info.duration))
             StoreAddHistory(entry)
+            emitState(1)
         end if
     else if state = "error"
         detail = "error " + UStr(m.video.errorCode)
@@ -242,7 +314,9 @@ sub onState()
         end if
     else if state = "finished"
         if m.started
-            m.top.action = { act: "close" }
+            if not isLive() then StoreSetProgress(m.item.id, Int(m.video.duration), Int(m.video.duration))
+            emitState(0)
+            m.top.action = { act: "finished" }
         else
             ' «Terminado» sin haber mostrado nada: YouTube rechazó los fragmentos.
             sourceFailed("terminó sin reproducir nada")
@@ -258,8 +332,13 @@ end sub
 
 ' SponsorBlock: al entrar en un tramo marcado se salta a su final.
 sub onPosition()
-    if not m.started or m.segments.Count() = 0 then return
+    if not m.started then return
     position = m.video.position
+    ' Un salto (adelantar o retroceder) se comunica al celular al momento.
+    if Abs(position - m.lastPosition) > 3 then emitState(CastStateCode(m.video.state))
+    m.lastPosition = position
+    if m.saveClock.TotalMilliseconds() > 120000 then saveProgress()
+    if m.segments.Count() = 0 then return
     for each segment in m.segments
         if position >= segment.first and position < segment.last - 1
             ' Tras saltar, la posición tarda un instante en actualizarse: no se repite el salto.
@@ -268,8 +347,10 @@ sub onPosition()
             m.skipClock.Mark()
             duration = m.video.duration
             if duration > 0 and segment.last >= duration - 2
+                if not isLive() then StoreSetProgress(m.item.id, Int(duration), Int(duration))
                 m.video.control = "stop"
-                m.top.action = { act: "close" }
+                emitState(0)
+                m.top.action = { act: "finished" }
             else
                 m.video.seek = segment.last
                 m.skipText.text = "Se saltó: " + CfgSponsorLabel(UStr(segment.category))

@@ -18,6 +18,8 @@ sub execute()
     else if op = "player"
         result = YtPlayer(UStr(request.id), UInt(request.clientindex), visitor)
         result = checkDashServer(result)
+    else if op = "suggest"
+        result = YtSuggest(UStr(request.query))
     else if op = "sponsor"
         result = { segments: YtSponsorSegments(UStr(request.id)) }
     end if

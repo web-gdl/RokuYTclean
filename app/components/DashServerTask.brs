@@ -75,7 +75,8 @@ sub ServeManifest(socket as object, requestText as string)
     manifest = m.top.manifest
     body = CreateObject("roByteArray")
     status = "200 OK"
-    if manifest = "" or requestText.Left(4) <> "GET "
+    isHead = requestText.Left(5) = "HEAD "
+    if manifest = "" or (requestText.Left(4) <> "GET " and not isHead)
         status = "404 Not Found"
     else
         body.FromAsciiString(manifest)
@@ -87,7 +88,8 @@ sub ServeManifest(socket as object, requestText as string)
     head = head + "Connection: close" + crlf + crlf
     packet = CreateObject("roByteArray")
     packet.FromAsciiString(head)
-    packet.Append(body)
+    ' A HEAD se responde con las cabeceras (y la longitud real), sin cuerpo.
+    if not isHead then packet.Append(body)
     sent = 0
     attempts = 0
     while sent < packet.Count() and attempts < 200

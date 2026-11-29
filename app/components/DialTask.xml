@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Servidor DIAL en la red local: responde a la búsqueda SSDP de la app de
+     YouTube del celular («Ver en la TV») y recibe su código de emparejamiento.
+     Solo funciona mientras YT Clean está abierta en la tele. -->
+<component name="DialTask" extends="Task">
+    <interface>
+        <field id="lounge" type="node" />
+        <field id="devicename" type="string" value="YT Clean" />
+        <field id="deviceid" type="string" value="" />
+        <!-- false = no responde a nada (Ajustes > Recibir vídeos del celular). -->
+        <field id="enabled" type="boolean" value="true" />
+        <!-- Salidas -->
+        <field id="status" type="string" value="idle" />
+        <field id="port" type="integer" value="0" />
+        <field id="address" type="string" value="" />
+        <!-- { type: "pairing" | "stop" } -->
+        <field id="event" type="assocarray" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Store.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Http.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Cast.brs" />
+    <script type="text/brightscript" uri="pkg:/components/DialTask.brs" />
+</component>
