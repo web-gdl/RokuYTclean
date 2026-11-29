@@ -6,6 +6,7 @@ sub init()
     m.cont = ""
     m.loading = false
     m.task = invalid
+    m.autoLoads = 0
     m.seen = {}
     m.grid.observeField("itemSelected", "onItemSelected")
     m.grid.observeField("itemFocused", "onItemFocused")
@@ -37,12 +38,13 @@ sub onFeed()
     m.loading = false
     m.seen = {}
     m.seen.SetModeCaseSensitive()
+    m.autoLoads = 0
     m.grid.content = CreateObject("roSGNode", "ContentNode")
     m.top.count = 0
 
     kind = feed.kind
     if kind = "saved" or kind = "history"
-        appendItems(StoreRead(kind, []))
+        if kind = "history" then appendItems(StoreVisibleHistory()) else appendItems(StoreRead(kind, []))
         if m.top.count = 0 then m.status.text = m.top.emptytext else m.status.text = ""
     else if kind = "search" or kind = "channel" or kind = "playlist" or kind = "subs"
         loadPage("")
@@ -71,7 +73,18 @@ sub onResult(event as object)
     m.loading = false
     m.cont = ""
     if result.cont <> invalid then m.cont = result.cont
+    before = m.top.count
     if result.items <> invalid then appendItems(result.items)
+    ' Si los filtros dejaron la página casi vacía (o no añadió nada), se pide la
+    ' siguiente sin esperar a que se mueva el foco; como mucho 4 veces seguidas.
+    if result.error = invalid or result.error = ""
+        if m.cont <> "" and (m.top.count < 6 or m.top.count = before) and m.autoLoads < 4
+            m.autoLoads = m.autoLoads + 1
+            loadPage(m.cont)
+            return
+        end if
+    end if
+    m.autoLoads = 0
     message = ""
     if result.error <> invalid then message = result.error
     if m.top.count > 0

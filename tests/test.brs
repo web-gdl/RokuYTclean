@@ -1,5 +1,6 @@
 sub main()
     m.fail = 0
+    m.total = 0
     ' --- Util
     check("id watch", UVideoIdFromInput("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3"), "dQw4w9WgXcQ")
     check("id short", UVideoIdFromInput("https://youtu.be/dQw4w9WgXcQ"), "dQw4w9WgXcQ")
@@ -127,8 +128,13 @@ sub main()
     n = SearchNormalizeFilters({ type: "playlist", dur: 2 })
     check("norm playlist dur", n.dur, 0)
     check("norm keeps type", n.type, "playlist")
-    check("chip default", SearchChipText(SearchDefaultFilters(), "sort"), "Prioridad: Relevancia")
-    check("chip dur", SearchChipText({ dur: 3 }, "dur"), "Duración: 4 a 20 min")
+    check("chip default", SearchChipText(SearchDefaultFilters(), "sort"), "Ordenar: Relevancia")
+    check("chip recent", SearchChipText({ sort: 9 }, "sort"), "Ordenar: Más recientes")
+    check("p recent is local", SearchParams({ sort: 9 }), "EgIQAQ%3D%3D")
+    check("p recent + week", SearchParams({ sort: 9, date: 3 }), "EgQIAxAB")
+    check("sorts by age", SearchSortsByAge({ sort: 9 }), true)
+    check("sorts by age no", SearchSortsByAge({ sort: 3 }), false)
+    check("chip dur", SearchChipText({ dur: 3 }, "dur"), "Duración: 4-20 min")
     check("chip type", SearchChipText({ type: "live" }, "type"), "Tipo: En directo")
     check("applies type", SearchFilterApplies({ type: "channel" }, "type"), true)
     check("applies date channel", SearchFilterApplies({ type: "channel" }, "date"), false)
@@ -136,10 +142,10 @@ sub main()
     check("is default", SearchFilterIsDefault({ sort: 0 }, "sort"), true)
     check("not default", SearchFilterIsDefault({ sort: 3 }, "sort"), false)
     check("summary none", SearchFiltersSummary(SearchDefaultFilters()), "")
-    check("summary", SearchFiltersSummary({ sort: 3, date: 2, type: "live" }), "En directo · Popularidad (más vistos) · Hoy")
+    check("summary", SearchFiltersSummary({ sort: 3, date: 2, type: "live" }), "En directo · Más vistos primero · Hoy")
     for each name in ["sort", "date", "type", "dur"]
         for each option in SearchFilterOptions(name)
-            check("chip fits " + name + " " + option.short, (SearchFilterTitle(name) + ": " + option.short).Len() <= 26, true)
+            check("chip fits " + name + " " + option.short, (SearchFilterTitle(name) + ": " + option.short).Len() <= 22, true)
         end for
     end for
 
@@ -227,6 +233,29 @@ sub main()
     check("sug bad shape", YtParseSuggest("[1,2,3]").Count(), 0)
     check("sug max 10", YtParseSuggest("[" + Chr(34) + "q" + Chr(34) + ",[" + Chr(34) + "1" + Chr(34) + "," + Chr(34) + "2" + Chr(34) + "," + Chr(34) + "3" + Chr(34) + "," + Chr(34) + "4" + Chr(34) + "," + Chr(34) + "5" + Chr(34) + "," + Chr(34) + "6" + Chr(34) + "," + Chr(34) + "7" + Chr(34) + "," + Chr(34) + "8" + Chr(34) + "," + Chr(34) + "9" + Chr(34) + "," + Chr(34) + "10" + Chr(34) + "," + Chr(34) + "11" + Chr(34) + "]]").Count(), 10)
     check("suggest url", YtSuggestUrl("pan ñ").Instr("&q=pan%20%C3%B1") > 0, true)
+    check("suggest url utf8", YtSuggestUrl("x").Instr("ie=utf-8&oe=utf-8") > 0, true)
+    check("link url", SearchLooksLikeLink("https://youtu.be/dQw4w9WgXcQ"), true)
+    check("link id", SearchLooksLikeLink("dQw4w9WgXcQ"), true)
+    check("link words", SearchLooksLikeLink("pan casero"), false)
+    check("link path", SearchLooksLikeLink("canal/videos"), true)
+
+    ' --- Orden por fecha propio (YouTube ya no lo hace)
+    sorted = SearchSortByAge([
+        { id: "a", when: "hace 2 días" }
+        { id: "b", when: "" }
+        { id: "c", when: "hace 3 horas" }
+        { id: "d", when: "hace 1 año" }
+        { id: "e", when: "5 minutes ago" }
+    ])
+    order = ""
+    for each item in sorted
+        order = order + item.id
+    end for
+    check("sort by age", order, "ecadb")
+    check("sort by age clean", sorted[0].DoesExist("agekey"), false)
+    check("sort by age empty", SearchSortByAge([]).Count(), 0)
+    mix = YtItemFromLockup({ "contentId": "RDabc", "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST" })
+    check("mix skipped", mix, invalid)
 
     ' --- Analizador con respuestas reales de YouTube (canal, lista, «show», directo, vídeo)
     parts = []
@@ -333,14 +362,54 @@ sub main()
         outcome = StoreToggleSaved({ id: "w" + Right("0000000000" + i.ToStr(), 10), title: wide, channel: String(30, Chr(26085)), channelid: "UC" + String(22, "a"), dur: "1:00" })
         if outcome = "full" then exit for
     end for
-    check("budget wide full reported", outcome, "full")
+    check("budget wide nospace reported", outcome, "nospace")
     check("budget wide under limit", StoreUsedBytes("") <= CfgLimits().bytes, true)
     check("budget wide saved consistent", StoreRead("saved", []).Count() < 40, true)
 
+    ' --- Historial oculto si está desactivado; espacio que se recupera
+    StoreClearAll()
+    StoreAddHistory({ id: "visible0001", title: "T", channel: "C", channelid: "UCx", dur: "1:00" })
+    StoreAddSearch("algo")
+    check("visible history", StoreVisibleHistory().Count(), 1)
+    check("in history", StoreIsInHistory("visible0001"), true)
+    s4 = StoreSettings()
+    s4.history = false
+    StoreSaveSettings(s4)
+    check("hidden history", StoreVisibleHistory().Count(), 0)
+    check("hidden searches", StoreVisibleSearches().Count(), 0)
+    check("kept while hidden", StoreRead("history", []).Count(), 1)
+    s4.history = true
+    StoreSaveSettings(s4)
+    StoreRemoveHistory("visible0001")
+    check("remove history", StoreIsInHistory("visible0001"), false)
+    ' Guardar un vídeo cuando el historial y las búsquedas ocupan el espacio: se recortan ellos.
+    StoreClearAll()
+    StoreRawWrite("history", FormatJson([{ id: "x", title: String(6000, "h") }, { id: "y", title: String(3400, "h") }]))
+    StoreRawWrite("searches", FormatJson([String(3500, "s"), String(2500, "s")]))
+    check("reclaim starts full", StoreUsedBytes("") > CfgLimits().bytes - 200, true)
+    outcome = StoreToggleSaved({ id: "reclaim0001", title: String(70, "t"), channel: "C", channelid: "UCx", dur: "1:00" })
+    check("reclaim saved", outcome, "on")
+    check("reclaim under limit", StoreUsedBytes("") <= CfgLimits().bytes, true)
+    check("reclaim searches first", StoreSearches().Count() < 2, true)
+    check("notice key counted", StoreKeys().Count(), 6)
+    ' Historial sin sitio para todo: se recorta lo más antiguo y se conserva lo último visto.
+    StoreClearAll()
+    StoreRawWrite("saved", FormatJson([{ id: "big", title: String(13500, "g") }]))
+    for i = 1 to 15
+        StoreAddHistory({ id: "t" + Right("0000000000" + i.ToStr(), 10), title: String(70, "x"), channel: String(30, "c"), channelid: "UC" + String(22, "a"), dur: "12:34" })
+    end for
+    trimmed = StoreRead("history", [])
+    check("trim needed", trimmed.Count() < 15 and trimmed.Count() > 0, true)
+    check("trim keeps newest", trimmed[0].id, "t0000000015")
+    check("trim drops oldest", trimmed[trimmed.Count() - 1].id <> "t0000000001", true)
+    check("trim under limit", StoreUsedBytes("") <= CfgLimits().bytes, true)
+
+    print "comprobaciones: "; m.total
     if m.fail = 0 then print "ALL OK" else print "FAILED: "; m.fail
 end sub
 
 sub check(name as string, got as dynamic, want as dynamic)
+    m.total = m.total + 1
     ok = false
     if got = invalid or want = invalid
         ok = (got = invalid and want = invalid)

@@ -19,6 +19,7 @@ sub onChannel()
     m.grid.heading = name
     m.grid.emptytext = "Este canal no tiene vídeos."
     m.grid.feed = { kind: "channel", id: UStr(channel.id), name: name }
+    m.top.channelid = UStr(channel.id)
     onRefresh()
 end sub
 
@@ -34,7 +35,8 @@ end sub
 
 sub onRefresh()
     channel = m.top.channel
-    if channel = invalid then return
+    ' Un campo assocarray sin asignar vale {} (no invalid): en una lista no hay canal.
+    if channel = invalid or UStr(channel.id) = "" then return
     if StoreIsSubscribed(UStr(channel.id))
         m.state.text = "Sigues este canal.  *: más acciones"
     else

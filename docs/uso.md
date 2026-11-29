@@ -4,15 +4,17 @@
 
 A la izquierda está el menú; a la derecha, el contenido de la sección elegida.
 
-![Resultados de búsqueda](img/buscar.png)
+![Inicio con los vistos recientemente](img/inicio.png)
+
+Al abrir la app se ve **Buscar**: arriba la barra de búsqueda y debajo **Vistos recientemente**, los últimos vídeos que has reproducido (los 15 más recientes). Baja para recorrerlos y pulsa **OK** para volver a verlos.
 
 | Sección | Qué muestra |
 |---|---|
-| **Buscar** | Los resultados de la última búsqueda. Pulsa **OK** para buscar. |
+| **Buscar** | La barra de búsqueda y los vistos recientemente; tras buscar, los resultados con sus filtros. |
 | **Suscripciones** | Los vídeos más recientes de los canales que sigues, del más nuevo al más antiguo. |
 | **Guardados** | Los vídeos que has guardado. |
-| **Historial** | Los últimos vídeos vistos, si lo activas en Ajustes. |
-| **Ajustes** | Calidad, SponsorBlock, Shorts, historial, país y borrado de datos. |
+| **Historial** | Los últimos vídeos vistos (el mismo historial que en Buscar). |
+| **Ajustes** | Calidad, SponsorBlock, Shorts, historial, sugerencias, país y borrado de datos. |
 
 ## Control remoto
 
@@ -27,15 +29,41 @@ A la izquierda está el menú; a la derecha, el contenido de la sección elegida
 
 ## Buscar
 
-![Teclado de búsqueda](img/teclado.png)
+![Pantalla de búsqueda con sugerencias](img/teclado.png)
 
-Elige **Buscar**, pulsa **OK**, escribe y elige **Buscar**. Solo se busca al enviar: no hay sugerencias, tendencias ni recomendaciones. Si el control tiene micrófono, el teclado de la Roku admite dictado.
+Pulsa **OK** en la barra de búsqueda (o elige **Buscar** en el menú). Se abre la pantalla de búsqueda:
 
-También puedes escribir un enlace de YouTube (`youtube.com/watch?v=…`, `youtu.be/…`, `/shorts/…`) o un ID de vídeo de 11 caracteres: se reproduce directamente.
+- **A la izquierda**, el teclado de la Roku. Si el control tiene micrófono, admite dictado.
+- **A la derecha**, sin escribir nada, tus **búsquedas recientes** (hasta 20, solo en esta Roku). Al escribir, las recientes que coinciden y las **sugerencias de YouTube**.
+- **Derecha** lleva a la lista y **Izquierda** vuelve al teclado. **OK** en una fila busca ese texto. **Reproducir/Pausa** busca lo escrito.
+- **\*** sobre una búsqueda reciente la quita.
 
-Al llegar al final de la lista se cargan más resultados.
+También puedes escribir un enlace de YouTube (`youtube.com/watch?v=…`, `youtu.be/…`, `/shorts/…`) o un ID de vídeo de 11 caracteres. Aparece la fila «Reproducir el vídeo …», y Reproducir/Pausa lo abre directamente si es un enlace.
 
-> El teclado es el del sistema de la Roku; su aspecto depende de la versión de Roku OS.
+Las sugerencias se piden a YouTube 0,35 s después de la última tecla, sin cuenta ni cookies. Se desactivan en **Ajustes → Sugerencias al escribir**. Los enlaces e ID no se mandan a las sugerencias.
+
+### Resultados y filtros
+
+![Resultados con filtros](img/buscar.png)
+
+Con resultados aparecen cuatro botones bajo la barra. Elige uno con las flechas y pulsa **OK** para cambiarlo. Los filtros activos se ven resaltados en azul.
+
+| Filtro | Opciones |
+|---|---|
+| **Ordenar** | Relevancia (la prioridad de YouTube) · Más vistos primero · Más recientes primero |
+| **Fecha** | Cualquier fecha · Última hora · Hoy · Esta semana · Este mes · Este año |
+| **Tipo** | Vídeos · En directo · Canales · Listas de reproducción |
+| **Duración** | Cualquiera · Menos de 4 min · De 4 a 20 min · Más de 20 min |
+
+![Diálogo del filtro Ordenar](img/filtros.png)
+
+- **Más recientes primero.** YouTube dejó de ordenar por fecha en 2025, así que la app trae los 60 resultados más relevantes y los ordena por fecha en la tele. Para ver solo lo nuevo, combínalo con **Fecha** (por ejemplo, «Esta semana»).
+- **Fecha.** Si YouTube cuela algún vídeo fuera del rango (pasa sobre todo con «Última hora»), la app lo descarta.
+- **Canales y listas.** Solo se filtran por tipo. Al abrir un canal se ven sus vídeos; al abrir una lista, los suyos.
+- Los filtros se mantienen para las búsquedas siguientes hasta que los cambies. La pantalla de búsqueda los recuerda en su subtítulo.
+- **Atrás** desde los resultados vuelve a los vistos recientemente.
+
+Al llegar al final de la lista se cargan más resultados (salvo con «Más recientes primero», que muestra los 60 ordenados).
 
 ## Acciones de un vídeo
 
@@ -47,6 +75,9 @@ Pulsa **\*** sobre cualquier vídeo:
 - **Guardar** / **Quitar de guardados**
 - **Ir a** su canal
 - **Suscribirse** / **Dejar de seguir**
+- **Quitar del historial** (si está en el historial)
+
+Sobre un canal: **Abrir el canal** y **Suscribirse**. Sobre una lista: **Abrir la lista**.
 
 ## Reproductor
 
@@ -82,8 +113,10 @@ Pulsa **OK** sobre un ajuste para cambiarlo.
 | Calidad máxima | 360p, 480p, 720p, 1080p | 720p |
 | SponsorBlock | Activado / Desactivado | Activado |
 | Shorts | Ocultos / Visibles | Ocultos |
-| Historial | Activado / Desactivado | Desactivado |
+| Historial de vídeos y búsquedas | Activado / Desactivado (desactivado: no se guarda ni se muestra) | Activado |
+| Sugerencias al escribir | Activado / Desactivado | Activado |
 | País o región del contenido | Automático, MX, ES, AR, CO, CL, PE, VE, EC, US | Automático (el de la Roku) |
+| Borrar historial y búsquedas recientes | Pide confirmación; conserva guardados y canales | — |
 | Borrar guardados, suscripciones e historial | Pide confirmación | — |
 | Diagnóstico de la última reproducción | Muestra qué clientes y formatos se probaron y con qué resultado | — |
 

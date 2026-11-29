@@ -28,12 +28,12 @@
 
         <!-- Buscar: barra de búsqueda, filtros (con resultados) y la cuadrícula. -->
         <Group id="searchPanel" translation="[290,40]" visible="false">
-            <Rectangle id="barFrame" width="940" height="56" color="0x2A2C33FF" />
-            <Rectangle translation="[3,3]" width="934" height="50" color="0x1C1D21FF" />
+            <Rectangle id="barFrame" width="926" height="56" color="0x2A2C33FF" />
+            <Rectangle translation="[3,3]" width="920" height="50" color="0x1C1D21FF" />
             <Poster translation="[20,16]" width="24" height="24" uri="pkg:/images/ic_search.png" />
-            <Label id="barText" translation="[60,0]" width="860" height="56" vertAlign="center" font="font:SmallSystemFont" color="0x8A8D96FF" />
+            <Label id="barText" translation="[60,0]" width="846" height="56" vertAlign="center" font="font:SmallSystemFont" color="0x8A8D96FF" />
             <Group id="chips" translation="[0,68]" visible="false" />
-            <Label id="caption" translation="[0,72]" width="940" font="font:SmallBoldSystemFont" color="0xB4B6BEFF" text="Vistos recientemente" />
+            <Label id="caption" translation="[0,72]" width="926" font="font:SmallBoldSystemFont" color="0xB4B6BEFF" text="Vistos recientemente" />
         </Group>
         <VideoGrid id="searchGrid" translation="[290,148]" visible="false" />
         <VideoGrid id="subsGrid" translation="[290,40]" visible="false" />

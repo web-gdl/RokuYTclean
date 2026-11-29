@@ -8,11 +8,13 @@ sub init()
     m.listTitle = m.top.findNode("listTitle")
     m.empty = m.top.findNode("empty")
     m.footer = m.top.findNode("footer")
+    m.subtitle = m.top.findNode("subtitle")
     m.debounce = m.top.findNode("debounce")
 
     m.area = "keyboard"
     m.rows = []
-    m.recents = StoreSearches()
+    m.recents = StoreVisibleSearches()
+    m.initializing = false
     m.suggestions = []
     m.suggestFor = ""
     m.reqid = 0
@@ -23,11 +25,29 @@ sub init()
     m.list.observeField("itemSelected", "onPick")
     m.list.observeField("itemFocused", "onListFocus")
     m.debounce.observeField("fire", "requestSuggestions")
+    renderSubtitle()
     render()
 end sub
 
+sub onNote()
+    renderSubtitle()
+end sub
+
+sub renderSubtitle()
+    text = "Escribe lo que quieres ver, o el enlace o ID de un vídeo."
+    if m.suggestOn then text = text + " Sugerencias de YouTube activadas: YouTube recibe lo que escribes (se desactivan en Ajustes)."
+    if UStr(m.top.filtersnote) <> "" then text = text + " Filtros: " + m.top.filtersnote + "."
+    m.subtitle.text = text
+end sub
+
 sub onActive()
-    if not m.top.active then return
+    if not m.top.active
+        ' Al salir no debe quedar ninguna petición de sugerencias pendiente.
+        m.debounce.control = "stop"
+        if m.task <> invalid then m.task.unobserveField("result")
+        m.task = invalid
+        return
+    end if
     if m.area = "list" and m.rows.Count() > 0
         m.list.setFocus(true)
     else
@@ -38,7 +58,10 @@ sub onActive()
 end sub
 
 sub onInitial()
+    ' El texto inicial no se manda a las sugerencias: solo lo que escribe el usuario.
+    m.initializing = true
     m.keyboard.text = m.top.initial
+    m.initializing = false
 end sub
 
 function currentText() as string
@@ -51,7 +74,7 @@ sub onText()
     if m.suggestFor = "" or LCase(text).Left(m.suggestFor.Len()) <> LCase(m.suggestFor) then m.suggestions = []
     render()
     m.debounce.control = "stop"
-    if m.suggestOn and text <> "" then m.debounce.control = "start"
+    if m.suggestOn and text <> "" and not m.initializing and not SearchLooksLikeLink(text) then m.debounce.control = "start"
 end sub
 
 sub requestSuggestions()
@@ -80,9 +103,16 @@ end sub
 sub render()
     text = currentText().Trim()
     m.rows = []
-    if text <> "" then m.rows.Push({ text: "Buscar «" + UTruncate(text, 34) + "»", kind: "submit", value: text })
-    for each row in SearchRows(m.recents, m.suggestions, text, 8)
+    if text <> ""
+        id = UVideoIdFromInput(text)
+        if id <> invalid then m.rows.Push({ text: "Reproducir el vídeo " + id, kind: "video", value: id })
+        m.rows.Push({ text: "Buscar «" + UTruncate(text, 34) + "»", kind: "submit", value: text })
+    end if
+    rest = SearchRows(m.recents, m.suggestions, text, 8 - m.rows.Count())
+    hasSuggestions = false
+    for each row in rest
         m.rows.Push({ text: row.text, kind: row.kind, value: row.text })
+        if row.kind = "suggest" then hasSuggestions = true
     end for
     content = CreateObject("roSGNode", "ContentNode")
     for each row in m.rows
@@ -91,17 +121,20 @@ sub render()
         node.shortdescriptionline1 = row.kind
     end for
     m.list.content = content
-    if text = ""
+    m.empty.text = ""
+    if hasSuggestions
+        m.listTitle.text = "Sugerencias"
+    else if rest.Count() > 0
         m.listTitle.text = "Búsquedas recientes"
-        if m.recents.Count() = 0
+    else if text = ""
+        m.listTitle.text = "Búsquedas recientes"
+        if StoreSettings().history
             m.empty.text = "Aquí aparecerán tus búsquedas. Se guardan solo en esta Roku."
-            if not StoreSettings().history then m.empty.text = "El historial está desactivado: las búsquedas no se guardan."
         else
-            m.empty.text = ""
+            m.empty.text = "El historial está desactivado: las búsquedas no se guardan ni se muestran."
         end if
     else
-        m.listTitle.text = "Sugerencias"
-        m.empty.text = ""
+        m.listTitle.text = ""
     end if
     m.empty.visible = (m.rows.Count() = 0)
     if m.area = "list" and m.rows.Count() = 0 then focusKeyboard()
@@ -110,9 +143,10 @@ end sub
 
 sub updateFooter()
     if m.area = "list"
-        text = "OK: buscar · *: quitar de recientes · Izquierda: volver al teclado"
+        text = "OK: buscar · *: quitar de recientes · Izquierda: teclado"
         row = focusedRow()
-        if row = invalid or row.kind <> "recent" then text = "OK: buscar · Izquierda: volver al teclado"
+        if row = invalid or row.kind <> "recent" then text = "OK: buscar · Izquierda: teclado"
+        if row <> invalid and row.kind = "video" then text = "OK: reproducir el vídeo · Izquierda: teclado"
         m.footer.text = text
     else
         m.footer.text = "Reproducir/Pausa: buscar · Derecha: recientes y sugerencias · Atrás: salir"
@@ -131,17 +165,30 @@ end sub
 
 sub onPick()
     index = m.list.itemSelected
-    if index >= 0 and index < m.rows.Count() then submit(m.rows[index].value)
+    if index < 0 or index >= m.rows.Count() then return
+    row = m.rows[index]
+    if row.kind = "video" then playVideo(row.value) else submit(row.value)
+end sub
+
+sub playVideo(id as string)
+    m.top.action = { act: "play", item: { id: id, title: "", channel: "", channelid: "", dur: "" } }
+end sub
+
+' Reproducir/Pausa: un enlace de YouTube se reproduce; cualquier otro texto se busca.
+sub submitFromKey()
+    text = currentText().Trim()
+    id = UVideoIdFromInput(text)
+    lower = LCase(text)
+    if id <> invalid and (lower.Instr("youtu") >= 0 or lower.Instr("/") >= 0)
+        playVideo(id)
+    else
+        submit(text)
+    end if
 end sub
 
 sub submit(text as string)
     clean = text.Trim()
     if clean = "" then return
-    id = UVideoIdFromInput(clean)
-    if id <> invalid
-        m.top.action = { act: "play", item: { id: id, title: "", channel: "", channelid: "", dur: "" } }
-        return
-    end if
     StoreAddSearch(clean)
     m.top.action = { act: "submitsearch", text: StoreCleanSearch(clean) }
 end sub
@@ -163,7 +210,8 @@ sub removeFocusedRecent()
     row = focusedRow()
     if row = invalid or row.kind <> "recent" then return
     StoreRemoveSearch(row.value)
-    m.recents = StoreSearches()
+    m.recents = StoreVisibleSearches()
+    m.initializing = false
     render()
     m.top.action = { act: "toast", text: "Quitada de las búsquedas recientes" }
 end sub
@@ -171,7 +219,7 @@ end sub
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
     if key = "play"
-        submit(currentText())
+        submitFromKey()
         return true
     end if
     if m.area = "keyboard"

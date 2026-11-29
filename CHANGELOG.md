@@ -1,5 +1,34 @@
 # Novedades
 
+## 0.2.0 — 29-nov-2026
+
+Búsqueda nueva, historial al abrir y filtros.
+
+- **Vistos recientemente al abrir la app.** «Buscar» muestra una barra de búsqueda y, debajo, los últimos vídeos reproducidos. El historial pasa a venir **activado** (solo en la tele); un aviso único lo explica y deja desactivarlo. Desactivado, no se guarda ni se muestra.
+- **Pantalla de búsqueda** con el teclado de la Roku, **búsquedas recientes** (hasta 20; \* para quitar una) y **sugerencias de YouTube** mientras escribes. Las sugerencias se desactivan en Ajustes y no se piden para enlaces ni ID. Un ID suelto ofrece «Reproducir el vídeo» o «Buscar».
+- **Filtros** en los resultados:
+  - **Ordenar:** relevancia, más vistos o más recientes. YouTube dejó de ordenar por fecha en 2025: «Más recientes» ordena en la tele los 60 resultados más relevantes.
+  - **Fecha:** de la última hora a este año.
+  - **Tipo:** vídeos, en directo, canales o listas.
+  - **Duración.**
+  - Todos comprobados contra YouTube real.
+- **Canales y listas de reproducción** en los resultados (también las listas tipo «show»), con su propia pantalla. Los directos se marcan aunque YouTube solo lo indique con una insignia.
+- Si los filtros dejan una página casi vacía, se pide la siguiente sola. Y si YouTube cuela resultados fuera del rango de fecha, se descartan.
+- **Espacio del registro (16 KB):**
+  - Se controla el total.
+  - Historial y búsquedas ceden espacio a guardados y canales.
+  - La app avisa cuando no cabe algo, en vez de fallar en silencio.
+- «Quitar del historial» en las acciones de un vídeo y «Borrar historial y búsquedas recientes» en Ajustes.
+- Tarjetas más compactas: canal, vistas y fecha en una línea.
+
+Calidad:
+
+- 260 comprobaciones automáticas, con respuestas reales de YouTube.
+- Prueba de contrato semanal contra YouTube en GitHub Actions.
+- Validación de nodos y campos de los XML.
+- Prueba de mutaciones.
+- Dos revisiones independientes.
+
 ## 0.1.1 — 15-nov-2026
 
 Corrige que, al reproducir, la app mostrara «Cargando...» y volviera al menú sin reproducir ni avisar.

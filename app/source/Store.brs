@@ -33,7 +33,7 @@ end sub
 ' --- Lectura y escritura con límite de tamaño -------------------------------
 
 function StoreKeys() as object
-    return ["settings", "saved", "subs", "history", "searches"]
+    return ["settings", "saved", "subs", "history", "searches", "notice"]
 end function
 
 function StoreRead(key as string, fallback as dynamic) as dynamic
@@ -58,17 +58,32 @@ function StoreWrite(key as string, value as dynamic) as boolean
     text = FormatJson(value)
     room = CfgLimits().bytes - StoreUsedBytes(key) - key.Len()
     if UByteLen(text) > room
-        ' Historial y búsquedas son prescindibles: se recortan para que quepan.
         if (key = "history" or key = "searches") and UIsArray(value)
+            ' Historial y búsquedas son prescindibles: se recortan (lo más antiguo primero).
             while value.Count() > 0 and UByteLen(text) > room
                 value.Pop()
                 text = FormatJson(value)
             end while
         else
-            return false
+            ' Lo importante (guardados, canales, ajustes) hace sitio quitando
+            ' búsquedas y después historial antiguos.
+            for each spare in ["searches", "history"]
+                while UByteLen(text) > room and StoreShrink(spare)
+                    room = CfgLimits().bytes - StoreUsedBytes(key) - key.Len()
+                end while
+            end for
+            if UByteLen(text) > room then return false
         end if
     end if
     return StoreRawWrite(key, text)
+end function
+
+' Quita el elemento más antiguo de una lista prescindible. false si ya estaba vacía.
+function StoreShrink(key as string) as boolean
+    list = StoreRead(key, [])
+    if not UIsArray(list) or list.Count() = 0 then return false
+    list.Pop()
+    return StoreRawWrite(key, FormatJson(list))
 end function
 
 function StoreSettings() as object
@@ -110,8 +125,8 @@ function StoreIsSaved(id as string) as boolean
     return StoreIndexOf(StoreRead("saved", []), id) >= 0
 end function
 
-' Guarda o quita un vídeo. Devuelve "on" (guardado), "off" (quitado) o "full"
-' (no cabe: límite de vídeos o de espacio del registro).
+' Guarda o quita un vídeo. Devuelve "on" (guardado), "off" (quitado), "full"
+' (límite de vídeos) o "nospace" (no queda espacio en el registro).
 function StoreToggleSaved(item as object) as string
     list = StoreRead("saved", [])
     index = StoreIndexOf(list, item.id)
@@ -122,7 +137,7 @@ function StoreToggleSaved(item as object) as string
     end if
     if list.Count() >= CfgLimits().saved then return "full"
     list.Unshift(StoreCompact(item))
-    if not StoreWrite("saved", list) then return "full"
+    if not StoreWrite("saved", list) then return "nospace"
     return "on"
 end function
 
@@ -134,7 +149,8 @@ function StoreIsSubscribed(channelId as string) as boolean
     return StoreIndexOf(StoreSubs(), channelId) >= 0
 end function
 
-' Sigue o deja de seguir un canal. Devuelve "on", "off" o "full" (límite alcanzado).
+' Sigue o deja de seguir un canal. Devuelve "on", "off", "full" (límite de canales)
+' o "nospace" (no queda espacio en el registro).
 function StoreToggleSub(channelId as string, name as string) as string
     list = StoreSubs()
     index = StoreIndexOf(list, channelId)
@@ -145,7 +161,7 @@ function StoreToggleSub(channelId as string, name as string) as string
     end if
     if list.Count() >= CfgLimits().subs then return "full"
     list.Push({ id: channelId, name: UTruncate(name, 30) })
-    if not StoreWrite("subs", list) then return "full"
+    if not StoreWrite("subs", list) then return "nospace"
     return "on"
 end function
 
@@ -205,6 +221,31 @@ sub StoreRemoveSearch(text as string)
     end for
     StoreWrite("searches", list)
 end sub
+
+function StoreIsInHistory(id as string) as boolean
+    return StoreIndexOf(StoreRead("history", []), id) >= 0
+end function
+
+sub StoreRemoveHistory(id as string)
+    list = StoreRead("history", [])
+    index = StoreIndexOf(list, id)
+    if index >= 0
+        list.Delete(index)
+        StoreWrite("history", list)
+    end if
+end sub
+
+' Historial visible: vacío si el ajuste está desactivado (lo guardado se conserva
+' hasta que se borre, pero no se muestra).
+function StoreVisibleHistory() as object
+    if not StoreSettings().history then return []
+    return StoreRead("history", [])
+end function
+
+function StoreVisibleSearches() as object
+    if not StoreSettings().history then return []
+    return StoreSearches()
+end function
 
 sub StoreClearHistory()
     StoreRawDelete(["history", "searches"])

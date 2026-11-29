@@ -8,8 +8,10 @@
     <interface>
         <field id="active" type="boolean" alwaysNotify="true" onChange="onActive" />
         <field id="action" type="assocarray" alwaysNotify="true" />
-        <!-- Texto con el que se abre (la última búsqueda). -->
+        <!-- Texto con el que se abre (vacío normalmente: así se ven las recientes). -->
         <field id="initial" type="string" onChange="onInitial" />
+        <!-- Resumen de los filtros activos («En directo · Hoy»), o "". -->
+        <field id="filtersnote" type="string" onChange="onNote" />
     </interface>
     <script type="text/brightscript" uri="pkg:/source/Config.brs" />
     <script type="text/brightscript" uri="pkg:/source/Util.brs" />
@@ -19,18 +21,17 @@
     <children>
         <Rectangle width="1280" height="720" color="0x111214FF" />
         <Label translation="[80,40]" text="Buscar en YouTube" font="font:LargeBoldSystemFont" color="0xF2F2F4FF" />
-        <Label translation="[80,92]" width="1120" font="font:SmallestSystemFont" color="0x8A8D96FF"
-            text="Escribe lo que quieres ver, o el enlace o ID de un vídeo." />
+        <Label id="subtitle" translation="[80,92]" width="1120" font="font:SmallestSystemFont" color="0x8A8D96FF" />
 
         <DynamicMiniKeyboard id="keyboard" translation="[80,136]" />
 
         <Label id="listTitle" translation="[700,136]" width="520" font="font:SmallBoldSystemFont" color="0xB4B6BEFF" />
         <MarkupList id="list" translation="[690,176]" itemComponentName="SuggestItem" itemSize="[520,52]"
-            itemSpacing="[0,4]" numRows="9" drawFocusFeedback="true" focusBitmapBlendColor="0x2B5FD9FF"
+            itemSpacing="[0,4]" numRows="8" drawFocusFeedback="true" focusBitmapBlendColor="0x2B5FD9FF"
             vertFocusAnimationStyle="floatingFocus" />
         <Label id="empty" translation="[700,184]" width="500" wrap="true" font="font:SmallSystemFont" color="0x8A8D96FF" />
 
-        <Label id="footer" translation="[80,668]" width="1120" font="font:SmallestSystemFont" color="0x8A8D96FF" />
+        <Label id="footer" translation="[80,640]" width="560" wrap="true" font="font:SmallestSystemFont" color="0x8A8D96FF" />
         <Timer id="debounce" duration="0.35" repeat="false" />
     </children>
 </component>

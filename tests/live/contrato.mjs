@@ -185,9 +185,10 @@ if (combo) {
 const es = await run('es_base', 'pan casero', { params: params.base, hl: 'es', gl: 'MX' });
 if (es) record('espanol', vids(es).length >= 5, `${vids(es).length} vídeos · ejemplo de fecha: «${vids(es)[0]?.when}» · vistas: «${vids(es)[0]?.views}»`);
 
-// Sugerencias.
+// Sugerencias (la misma URL que YtSuggestUrl, con ie/oe=utf-8).
 for (const [name, url] of [
-  ['sugerencias_youtube', 'https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt&xhr=t&hl=es&gl=MX&q=pan%20cas'],
+  ['sugerencias_youtube', 'https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt&xhr=t&ie=utf-8&oe=utf-8&hl=es&gl=MX&q=pan%20cas'],
+  ['sugerencias_acentos', 'https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt&xhr=t&ie=utf-8&oe=utf-8&hl=es&gl=MX&q=canci%C3%B3n%20de'],
   ['sugerencias_firefox', 'https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=es&gl=MX&q=pan%20cas'],
 ]) {
   try {
@@ -200,8 +201,9 @@ for (const [name, url] of [
       const j = JSON.parse(body.slice(body.indexOf('['), body.lastIndexOf(']') + 1));
       list = (j[1] || []).map((x) => (Array.isArray(x) ? x[0] : x)).filter((x) => typeof x === 'string');
     } catch { /* formato inesperado */ }
-    record(name, r.status === 200 && list.length >= 3, `HTTP ${r.status} · ${list.length} sugerencias: ${list.slice(0, 5).join(' | ')} · inicio: ${JSON.stringify(body.slice(0, 80))}`, name === 'sugerencias_youtube');
-  } catch (e) { record(name, false, `petición fallida: ${e.message}`, name === 'sugerencias_youtube'); }
+    const accentsOk = name !== 'sugerencias_acentos' || list.some((x) => x.includes('canción'));
+    record(name, r.status === 200 && list.length >= 3 && accentsOk, `HTTP ${r.status} · ${r.headers.get('content-type')} · ${list.length} sugerencias: ${list.slice(0, 5).join(' | ')} · inicio: ${JSON.stringify(body.slice(0, 80))}`, name !== 'sugerencias_firefox');
+  } catch (e) { record(name, false, `petición fallida: ${e.message}`, name !== 'sugerencias_firefox'); }
 }
 
 const failed = results.filter((r) => !r.ok && r.required);

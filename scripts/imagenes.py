@@ -130,22 +130,47 @@ def shell(sel, menu_focus=True):
     c.text(24, 666, "*: más acciones", 14, DIM)
     return c
 
-def grid(c, heading, items, focus=0, x0=290, y0=40):
-    c.text(x0, y0, heading, 28, FG, True, maxw=940)
-    for i, (title, channel, dur, views, when) in enumerate(items):
+def grid(c, heading, items, focus=0, x0=290, y0=40, rows=2):
+    """Cuadrícula de tarjetas (300×250, como VideoGrid). heading=None: sin título."""
+    gy = y0
+    if heading:
+        c.text(x0, y0, heading, 28, FG, True, maxw=940)
+        gy = y0 + 64
+    for i, (title, channel, dur, views, when) in enumerate(items[:rows * 3]):
         x = x0 + (i % 3) * 320
-        y = y0 + 64 + (i // 3) * 300
+        y = gy + (i // 3) * 262
         if i == focus:
-            c.rect(x - 8, y - 8, 316, 300, None, r=10, outline=ACC, width=4)
-        thumb(c, x, y, 300, 169, i + (3 if heading.startswith("Sus") else 0))
-        live = dur == "EN DIRECTO"
-        bw = c.tw(dur, 13, True) + 14
-        c.rect(x + 300 - bw - 6, y + 169 - 32, bw, 26, "#C62828" if live else (0, 0, 0, 208), r=3)
-        c.text(x + 300 - bw - 6 + 7, y + 169 - 19, dur, 13, "#FFFFFF", True, "lm")
+            c.rect(x - 8, y - 8, 316, 262, None, r=10, outline=ACC, width=4)
+        thumb(c, x, y, 300, 169, i + (3 if heading and heading.startswith("Sus") else 0))
+        if dur:
+            special = dur in ("EN DIRECTO",) or dur.startswith("LISTA") or dur == "CANAL"
+            color = "#C62828" if dur == "EN DIRECTO" else ACC if special else (0, 0, 0, 208)
+            bw = c.tw(dur, 13, True) + 14
+            c.rect(x + 300 - bw - 6, y + 169 - 32, bw, 26, color, r=3)
+            c.text(x + 300 - bw - 6 + 7, y + 169 - 19, dur, 13, "#FFFFFF", True, "lm")
         c.wrap(x, y + 178, title, 17, FG, 300, True)
-        c.text(x, y + 236, channel, 14, MUTED, maxw=300)
-        meta = " · ".join(p for p in (views, when) if p)
-        c.text(x, y + 259, meta, 14, DIM, maxw=300)
+        meta = " · ".join(p for p in (channel, views, when) if p)
+        c.text(x, y + 231, meta, 14, MUTED, maxw=300)
+
+def searchbar(c, text, focused=False, placeholder=False):
+    c.rect(290, 40, 940, 56, ACC if focused else "#2A2C33", r=6)
+    c.rect(293, 43, 934, 50, CARD, r=5)
+    c.d.ellipse([(310) * S, (56) * S, (326) * S, (72) * S], outline="#FFFFFF", width=int(3 * S))
+    c.line([(324, 70), (332, 78)], "#FFFFFF", 3.5)
+    c.text(350, 68, text, 18, DIM if placeholder else FG, False, "lm")
+
+CHIPS = ["Prioridad: Relevancia", "Fecha: Esta semana", "Tipo: Vídeos", "Duración: Cualquiera"]
+def chips(c, values=CHIPS, focus=None, active=(1,)):
+    for i, label in enumerate(values):
+        x = 290 + i * 240
+        if i == focus:
+            fill, col = ACC, "#FFFFFF"
+        elif i in active:
+            fill, col = "#24365F", "#FFFFFF"
+        else:
+            fill, col = "#24262C", "#D6D8DE"
+        c.rect(x, 108, 220, 40, fill, r=6)
+        c.text(x + 110, 128, label, 14, col, i == focus, "mm")
 
 def dialog(c, title, message, buttons, focus=0, w=640):
     c.dim(165)
@@ -167,9 +192,36 @@ def dialog(c, title, message, buttons, focus=0, w=640):
             c.text(x + w / 2, yy + 24, b, 17, "#D6D8DE", False, "mm")
         yy += 58
 
+RECENT = [
+    ("Pan de masa madre sin amasar, de principio a fin", "Horno de Barrio", "18:20", "52 K vistas", "hace 1 semana"),
+    ("Arpegios para empezar: lección 1 de guitarra", "Seis Cuerdas MX", "12:34", "48 K vistas", "hace 3 semanas"),
+    ("Monté un huerto en 2 m² de balcón", "Verde en Casa", "11:05", "88 K vistas", "hace 1 mes"),
+    ("Reparo una radio de bulbos que no encendía", "Taller del Sonido", "27:33", "130 K vistas", "hace 2 meses"),
+    ("Acuarela para principiantes: cielos", "Papel Mojado", "9:48", "21 K vistas", "hace 4 días"),
+    ("Recorrido en bici por la sierra: etapa 3", "Rueda Libre", "42:51", "7,4 K vistas", "hace 6 días"),
+]
+
+def inicio():
+    c = shell(0, menu_focus=False)
+    searchbar(c, "Buscar en YouTube o escribir un enlace", focused=True, placeholder=True)
+    c.text(290, 112, "Vistos recientemente", 18, MUTED, True)
+    grid(c, None, RECENT, focus=-1, y0=148)
+    return c
+
 def buscar():
     c = shell(0, menu_focus=False)
-    grid(c, "Resultados de «guitarra para principiantes»", VIDEOS, 0)
+    searchbar(c, "guitarra para principiantes")
+    chips(c)
+    grid(c, None, VIDEOS, 0, y0=162)
+    return c
+
+def filtros():
+    c = shell(0, menu_focus=False)
+    searchbar(c, "guitarra para principiantes")
+    chips(c, focus=0)
+    grid(c, None, VIDEOS, -1, y0=162)
+    dialog(c, "Prioridad", "Para ver lo más reciente, usa el filtro Fecha.",
+           ["Relevancia  (actual)", "Popularidad (más vistos)"], 1, w=600)
     return c
 
 def suscripciones():
@@ -184,49 +236,68 @@ def acciones():
            ["Reproducir", "Guardar", "Ir a " + v[1], "Suscribirse a " + v[1], "Cancelar"], 1)
     return c
 
+def icon_recent(c, x, y):
+    c.d.arc([x * S, y * S, (x + 20) * S, (y + 20) * S], start=-200, end=150, fill="#FFFFFF", width=int(2.5 * S))
+    c.line([(x + 10, y + 5), (x + 10, y + 11), (x + 14, y + 14)], "#FFFFFF", 2.5)
+
+def icon_suggest(c, x, y):
+    c.line([(x + 4, y + 4), (x + 17, y + 17)], "#FFFFFF", 2.5)
+    c.line([(x + 4, y + 4), (x + 4, y + 13)], "#FFFFFF", 2.5)
+    c.line([(x + 4, y + 4), (x + 13, y + 4)], "#FFFFFF", 2.5)
+
+def icon_search(c, x, y):
+    c.d.ellipse([x * S, y * S, (x + 14) * S, (y + 14) * S], outline="#FFFFFF", width=int(2.5 * S))
+    c.line([(x + 12, y + 12), (x + 19, y + 19)], "#FFFFFF", 3)
+
 def teclado():
-    c = shell(0)
-    c.text(290, 40, "Buscar", 28, FG, True)
-    c.dim(165)
-    x, y, w, h = 190, 96, 900, 528
-    c.rect(x, y, w, h, "#24262C", r=14)
-    c.text(x + 32, y + 26, "Buscar en YouTube", 21, FG, True)
-    c.text(x + 32, y + 62, "Escribe lo que quieres ver, o el enlace o ID de un vídeo.", 15, MUTED)
-    c.rect(x + 32, y + 98, w - 64, 50, "#15161A", r=8, outline=ACC, width=2)
-    c.text(x + 48, y + 123, "guitarra para principiantes", 18, FG, False, "lm")
-    c.rect(x + 48 + c.tw("guitarra para principiantes", 18) + 3, y + 110, 2, 26, FG)
-    rows = ["qwertyuiop", "asdfghjklñ", "zxcvbnm,.-"]
-    kw = 62
-    for r, row in enumerate(rows):
+    """Pantalla de búsqueda: teclado de la Roku y sugerencias."""
+    c = C(1280, 720)
+    c.text(80, 40, "Buscar en YouTube", 30, FG, True)
+    c.text(80, 96, "Escribe lo que quieres ver, o el enlace o ID de un vídeo.", 15, DIM)
+    # caja de texto y teclado (aproximación del DynamicMiniKeyboard de Roku)
+    c.rect(80, 136, 540, 56, "#15161A", r=6, outline="#3A3D45", width=2)
+    c.text(98, 164, "guitarra par", 20, FG, False, "lm")
+    c.rect(98 + c.tw("guitarra par", 20) + 3, 150, 2, 28, FG)
+    keys = ["abcdef", "ghijkl", "mnopqr", "stuvwx", "yz1234", "567890"]
+    for r, row in enumerate(keys):
         for k, ch in enumerate(row):
-            kx, ky = x + 32 + 110 + k * (kw + 6), y + 170 + r * 58
-            foc = (r == 1 and k == 3)
-            c.rect(kx, ky, kw, 50, ACC if foc else "#32353D", r=6)
-            c.text(kx + kw / 2, ky + 25, ch, 18, "#FFFFFF" if foc else "#D6D8DE", foc, "mm")
-    c.rect(x + 32 + 110, y + 344, 4 * 68 + 6 * 0 + 130, 50, "#32353D", r=6)
-    c.text(x + 32 + 110 + 200, y + 369, "espacio", 15, "#D6D8DE", False, "mm")
-    c.rect(x + 32 + 110 + 410, y + 344, 264, 50, "#32353D", r=6)
-    c.text(x + 32 + 110 + 542, y + 369, "borrar", 15, "#D6D8DE", False, "mm")
-    c.rect(x + 32, y + 420, 410, 50, ACC, r=8)
-    c.text(x + 32 + 205, y + 445, "Buscar", 17, "#FFFFFF", True, "mm")
-    c.rect(x + w - 32 - 410, y + 420, 410, 50, "#32353D", r=8)
-    c.text(x + w - 32 - 205, y + 445, "Cancelar", 17, "#D6D8DE", False, "mm")
+            kx, ky = 80 + k * 90, 210 + r * 62
+            foc = (r == 2 and k == 3)
+            c.rect(kx, ky, 82, 54, ACC if foc else "#2A2C33", r=6)
+            c.text(kx + 41, ky + 27, ch, 20, "#FFFFFF" if foc else "#D6D8DE", foc, "mm")
+    for i, label in enumerate(["espacio", "borrar", "vaciar"]):
+        c.rect(80 + i * 180, 584, 172, 50, "#2A2C33", r=6)
+        c.text(80 + i * 180 + 86, 609, label, 15, "#D6D8DE", False, "mm")
+    # lista de la derecha
+    c.text(700, 140, "Sugerencias", 18, MUTED, True)
+    rows = [("search", "Buscar «guitarra par»"), ("recent", "guitarra para principiantes"),
+            ("suggest", "guitarra para niños"), ("suggest", "guitarra para principiantes acordes"),
+            ("suggest", "guitarra para principiantes canciones fáciles"), ("suggest", "guitarra para zurdos"),
+            ("suggest", "guitarra para dormir")]
+    for i, (kind, text) in enumerate(rows):
+        y = 176 + i * 56
+        if i == 0:
+            c.rect(690, y, 520, 52, (43, 95, 217, 90), r=6)
+        {"search": icon_search, "recent": icon_recent, "suggest": icon_suggest}[kind](c, 704, y + 16)
+        c.text(742, y + 26, text, 17, FG, kind == "search", "lm", maxw=455)
+    c.text(80, 676, "Reproducir/Pausa: buscar · Derecha: recientes y sugerencias · Atrás: salir", 14, DIM)
     return c
 
 def ajustes():
     c = shell(4, menu_focus=False)
     c.text(290, 40, "Ajustes", 28, FG, True)
     rows = ["Calidad máxima:  720p", "SponsorBlock (saltar patrocinios):  Activado", "Shorts:  Ocultos",
-            "Historial:  Desactivado", "País o región del contenido:  Automático",
-            "Borrar guardados, suscripciones e historial", "Diagnóstico de la última reproducción",
-            "Acerca de YT Clean"]
+            "Historial de vídeos y búsquedas:  Activado", "Sugerencias al escribir:  Activado",
+            "País o región del contenido:  Automático", "Borrar historial y búsquedas recientes",
+            "Borrar guardados, suscripciones e historial"]
     for i, r in enumerate(rows):
         y = 104 + i * 58
-        if i == 0:
+        if i == 4:
             c.rect(290, y, 760, 52, ACC, r=8)
-        c.text(308, y + 26, r, 18, "#FFFFFF" if i == 0 else "#D6D8DE", i == 0, "lm")
-    c.wrap(290, 600, "Todo se guarda solo en esta Roku: hasta 40 vídeos guardados, 40 canales y 15 vídeos de historial. "
-           "Sin cuenta, sin anuncios y sin rastreo.", 14, DIM, 900, lines=3, lh=1.5)
+        c.text(308, y + 26, r, 18, "#FFFFFF" if i == 4 else "#D6D8DE", i == 4, "lm")
+    c.wrap(290, 600, "Todo se guarda solo en esta Roku: hasta 40 vídeos guardados, 40 canales, 15 vídeos de historial y "
+           "20 búsquedas. Sin cuenta, sin anuncios y sin rastreo. Con las sugerencias activadas, YouTube recibe lo que "
+           "escribes mientras escribes.", 14, DIM, 900, lines=3, lh=1.5)
     return c
 
 def reproductor():
@@ -356,7 +427,8 @@ def arquitectura():
     return c
 
 if __name__ == "__main__":
-    for name, fn in [("portada", portada), ("buscar", buscar), ("teclado", teclado), ("acciones", acciones),
+    for name, fn in [("portada", portada), ("inicio", inicio), ("buscar", buscar), ("filtros", filtros),
+                     ("teclado", teclado), ("acciones", acciones),
                      ("suscripciones", suscripciones), ("ajustes", ajustes), ("reproductor", reproductor),
                      ("instalar", instalar), ("arquitectura", arquitectura)]:
         fn().save(name + ".png")

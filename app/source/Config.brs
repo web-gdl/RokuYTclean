@@ -96,5 +96,5 @@ function CfgLimits() as object
 end function
 
 function CfgVersion() as string
-    return "0.1.1"
+    return "0.2.0"
 end function

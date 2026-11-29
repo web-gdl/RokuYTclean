@@ -10,6 +10,7 @@ end function
 
 sub init()
     m.menu = m.top.findNode("menu")
+    m.hint = m.top.findNode("hint")
     m.searchPanel = m.top.findNode("searchPanel")
     m.barFrame = m.top.findNode("barFrame")
     m.barText = m.top.findNode("barText")
@@ -36,6 +37,7 @@ sub init()
     m.filters = SearchDefaultFilters()
     m.chipIndex = 0
     m.recentSnapshot = invalid
+    m.gridFocusPending = false
     m.subsLoaded = 0
     m.subsDirty = true
 
@@ -46,6 +48,7 @@ sub init()
     for each grid in [m.searchGrid, m.subsGrid, m.localGrid]
         grid.observeField("action", "onGridAction")
     end for
+    m.searchGrid.observeField("count", "onSearchCount")
     m.menu.observeField("itemFocused", "onMenuFocused")
     m.menu.observeField("itemSelected", "onMenuSelected")
     m.settings.observeField("itemSelected", "onSettingSelected")
@@ -95,7 +98,9 @@ sub showSection(index as integer)
     m.localGrid.visible = (index = 2 or index = 3)
     m.settingsPanel.visible = (index = 4)
 
-    if index = 1
+    if index = 0
+        if m.query = "" then showRecent()
+    else if index = 1
         loadSubscriptions(false)
     else if index = 2
         m.localGrid.heading = "Guardados"
@@ -106,7 +111,7 @@ sub showSection(index as integer)
         if StoreSettings().history
             m.localGrid.emptytext = "Todavía no has visto ningún vídeo."
         else
-            m.localGrid.emptytext = "El historial está desactivado. Puedes activarlo en Ajustes."
+            m.localGrid.emptytext = "El historial está desactivado: no se guarda ni se muestra. Puedes activarlo en Ajustes."
         end if
         m.localGrid.feed = { kind: "history" }
     else if index = 4
@@ -118,7 +123,7 @@ end sub
 
 ' Sin búsqueda: últimos vídeos vistos debajo de la barra.
 sub showRecent()
-    snapshot = StoreRawRead("history")
+    snapshot = StoreRawRead("history") + "|" + StoreSettings().history.ToStr()
     ' Solo se recarga si el historial cambió, para no perder la posición en la cuadrícula.
     if m.recentSnapshot <> invalid and m.query = "" and snapshot = m.recentSnapshot and m.searchGrid.feed <> invalid and m.searchGrid.feed.kind = "history" then return
     m.recentSnapshot = snapshot
@@ -131,7 +136,7 @@ sub showRecent()
     if StoreSettings().history
         m.searchGrid.emptytext = "Aquí aparecerán los últimos vídeos que veas. Pulsa OK en la barra para buscar."
     else
-        m.searchGrid.emptytext = "El historial está desactivado (Ajustes). Pulsa OK en la barra para buscar."
+        m.searchGrid.emptytext = "El historial está desactivado: no se guarda ni se muestra lo que ves. Puedes activarlo en Ajustes. Pulsa OK en la barra para buscar."
     end if
     m.searchGrid.feed = { kind: "history" }
 end sub
@@ -156,12 +161,12 @@ sub buildChips()
     names = filterNames()
     for i = 0 to names.Count() - 1
         chip = m.chips.createChild("Group")
-        chip.translation = [i * 240, 0]
+        chip.translation = [i * 236, 0]
         background = chip.createChild("Rectangle")
-        background.width = 220
+        background.width = 218
         background.height = 40
         label = chip.createChild("Label")
-        label.width = 204
+        label.width = 202
         label.height = 40
         label.translation = [8, 0]
         label.horizAlign = "center"
@@ -196,11 +201,28 @@ sub renderChips()
     end for
 end sub
 
+' Pista del menú lateral según dónde está el foco.
+sub updateHint()
+    if m.area = "bar"
+        m.hint.text = "OK: buscar"
+    else if m.area = "chips"
+        m.hint.text = "OK: cambiar el filtro" + Chr(10) + "Atrás: ver el historial"
+    else if m.area = "grid" and m.section = 0 and m.query <> ""
+        m.hint.text = "OK: abrir" + Chr(10) + "*: más acciones" + Chr(10) + "Atrás: ver el historial"
+    else if m.area = "settings"
+        m.hint.text = "OK: cambiar"
+    else
+        m.hint.text = "OK: reproducir" + Chr(10) + "*: más acciones"
+    end if
+end sub
+
 sub focusBar()
     m.area = "bar"
+    m.gridFocusPending = false
     m.barFrame.color = "0x2B5FD9FF"
     m.top.setFocus(true)
     renderChips()
+    updateHint()
 end sub
 
 sub focusChips(index as integer)
@@ -209,30 +231,41 @@ sub focusChips(index as integer)
     m.chipIndex = index
     m.top.setFocus(true)
     renderChips()
+    updateHint()
 end sub
 
 sub focusGrid()
     grid = currentGrid()
     if grid = invalid or grid.count = 0 then return
     m.area = "grid"
+    m.gridFocusPending = false
     m.barFrame.color = "0x2A2C33FF"
     grid.active = true
     renderChips()
+    updateHint()
 end sub
 
 sub focusMenu()
     m.area = "menu"
+    m.gridFocusPending = false
     m.barFrame.color = "0x2A2C33FF"
     m.menu.setFocus(true)
     renderChips()
+    updateHint()
+end sub
+
+' Tras una búsqueda el foco espera en los filtros; al llegar resultados pasa a ellos.
+sub onSearchCount()
+    if m.gridFocusPending and m.top.active and m.area = "chips" and m.searchGrid.count > 0 then focusGrid()
 end sub
 
 ' Filtro elegido en el diálogo de la escena.
 sub onFilter()
     change = m.top.filter
     if change = invalid or change.name = invalid then return
+    ' Se guarda lo elegido tal cual (al volver de «Canales» a «Vídeos» se recuperan
+    ' la fecha y la duración); se normaliza solo al pedir los resultados.
     m.filters[change.name] = change.value
-    m.filters = SearchNormalizeFilters(m.filters)
     if m.query <> "" then showResults()
     focusChips(m.chipIndex)
 end sub
@@ -243,7 +276,13 @@ sub openFilter(index as integer)
         m.top.action = { act: "toast", text: "Los canales y las listas solo se pueden filtrar por tipo." }
         return
     end if
-    m.top.action = { act: "filter", name: name, filters: SearchNormalizeFilters(m.filters) }
+    m.top.action = { act: "filter", name: name, filters: m.filters }
+end sub
+
+sub openSearch()
+    note = ""
+    if m.query <> "" then note = SearchFiltersSummary(m.filters)
+    m.top.action = { act: "search", filtersnote: note }
 end sub
 
 ' --- Suscripciones ------------------------------------------------------------
@@ -266,7 +305,7 @@ end sub
 sub onMenuSelected()
     index = m.menu.itemSelected
     if index = 0
-        m.top.action = { act: "search" }
+        openSearch()
     else
         enterPanel()
     end if
@@ -276,6 +315,7 @@ sub enterPanel()
     if m.section = 4
         m.area = "settings"
         m.settings.setFocus(true)
+        updateHint()
         return
     end if
     if m.section = 0
@@ -286,6 +326,7 @@ sub enterPanel()
     if grid <> invalid and grid.count > 0 then focusGrid()
 end sub
 
+
 sub onQuery()
     query = m.top.query
     if query = "" then return
@@ -293,11 +334,10 @@ sub onQuery()
     m.menu.jumpToItem = 0
     showSection(0)
     showResults()
-    ' El foco va a los resultados; si aún no hay, a los filtros.
-    m.area = "grid"
-    m.barFrame.color = "0x2A2C33FF"
-    m.searchGrid.active = true
-    renderChips()
+    ' Mientras cargan, el foco espera en los filtros (siempre visibles) y pasa a
+    ' los resultados en cuanto llegan (onSearchCount).
+    focusChips(m.chipIndex)
+    m.gridFocusPending = true
 end sub
 
 sub onRefresh()
@@ -430,7 +470,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
 
     if m.area = "bar"
         if key = "OK"
-            m.top.action = { act: "search" }
+            openSearch()
             return true
         else if key = "down"
             if m.query <> "" then focusChips(m.chipIndex) else focusGrid()

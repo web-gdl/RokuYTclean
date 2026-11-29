@@ -15,5 +15,5 @@ sub onContent()
     else
         m.icon.uri = "pkg:/images/ic_search.png"
     end if
-    if kind = "submit" then m.text.font = "font:SmallBoldSystemFont" else m.text.font = "font:SmallSystemFont"
+    if kind = "submit" or kind = "video" then m.text.font = "font:SmallBoldSystemFont" else m.text.font = "font:SmallSystemFont"
 end sub

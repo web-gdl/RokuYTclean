@@ -227,6 +227,8 @@ function UByteLen(text as string) as integer
         bytes.FromAsciiString(text)
         return bytes.Count()
     end if
+    ' Texto solo ASCII (lo habitual): un byte por carácter, sin recorrerlo.
+    if not CreateObject("roRegex", "[^\x00-\x7F]", "").IsMatch(text) then return text.Len()
     return UUtf8Bytes(text).Count()
 end function
 

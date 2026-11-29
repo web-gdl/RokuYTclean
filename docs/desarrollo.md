@@ -14,10 +14,25 @@ cd tools && npm ci && cd ..
 
 ```bash
 tools/node_modules/.bin/bsc --project bsconfig.json   # sintaxis y funciones inexistentes
+node tests/check-xml.mjs                              # nodos y campos de los XML (bsc no los valida)
 tests/run.sh                                          # pruebas de la lógica
+python3 tests/mutate.py                               # prueba de mutaciones (~15 min)
+tests/live/run.sh                                     # contrato con YouTube real (necesita internet)
 ```
 
 `tests/run.sh` ejecuta `tests/test.brs` con el intérprete [`brs`](https://github.com/rokucommunity/brs), sin Roku. Cubre el análisis de enlaces, la lectura de resultados (`tests/search.json`), el RSS (`tests/feed.txt`), el manifiesto DASH (`tests/player.json`), el contexto de cliente y el almacén. El registro de la Roku no existe en el intérprete, así que el script lo sustituye por uno en memoria.
+
+Desde la 0.2.0 también cubren:
+
+- los filtros, comparados con los valores comprobados contra YouTube;
+- Base64 (vectores de la RFC 4648), UTF-8 y la codificación de URL;
+- la lectura de fechas y el orden por fecha;
+- la lista de recientes y sugerencias;
+- el límite de 16 KB, en el peor caso.
+
+Usan respuestas reales de YouTube guardadas en `tests/live-samples/`: canal, lista, «show», directo, vídeo y sugerencias.
+
+`tests/mutate.py` introduce 28 fallos realistas, de uno en uno, y exige que las pruebas detecten todos.
 
 Lo que estas pruebas **no** cubren: la interfaz SceneGraph, el nodo `Video`, el servidor local y las respuestas reales de YouTube. Eso solo se comprueba en la tele.
 

@@ -3,10 +3,11 @@
 ' YouTube recibe los filtros en el campo "params" de /youtubei/v1/search: un
 ' mensaje protobuf pequeño en Base64. Estructura (la misma que usan yt-dlp y
 ' NewPipe):
-'   1: prioridad      0 relevancia · 3 popularidad (número de vistas)
-'                     (2 = fecha de subida: YouTube lo dejó de aplicar en 2025;
-'                     lo comprueba tests/live/contrato.mjs, y la app usa el
-'                     filtro de fecha para lo reciente)
+'   1: orden          0 relevancia · 3 número de vistas
+'                     (2 = fecha de subida: YouTube lo dejó de aplicar en 2025,
+'                     como comprueba tests/live/contrato.mjs. «Más recientes»
+'                     (valor 9, propio de la app) no se envía: la app ordena por
+'                     fecha los resultados más relevantes; ver YtSearch)
 '   2: filtros {
 '        1: fecha     1 última hora · 2 hoy · 3 semana · 4 mes · 5 año
 '        2: tipo      1 vídeo · 2 canal · 3 lista de reproducción
@@ -26,7 +27,8 @@ function SearchFilterOptions(name as string) as object
     if name = "sort"
         return [
             { value: 0, label: "Relevancia", short: "Relevancia" }
-            { value: 3, label: "Popularidad (más vistos)", short: "Popularidad" }
+            { value: 3, label: "Más vistos primero", short: "Más vistos" }
+            { value: 9, label: "Más recientes primero", short: "Más recientes" }
         ]
     else if name = "date"
         return [
@@ -47,9 +49,9 @@ function SearchFilterOptions(name as string) as object
     else if name = "dur"
         return [
             { value: 0, label: "Cualquier duración", short: "Cualquiera" }
-            { value: 1, label: "Menos de 4 minutos", short: "Menos de 4 min" }
-            { value: 3, label: "De 4 a 20 minutos", short: "4 a 20 min" }
-            { value: 2, label: "Más de 20 minutos", short: "Más de 20 min" }
+            { value: 1, label: "Menos de 4 minutos", short: "< 4 min" }
+            { value: 3, label: "De 4 a 20 minutos", short: "4-20 min" }
+            { value: 2, label: "Más de 20 minutos", short: "> 20 min" }
         ]
     end if
     return []
@@ -57,7 +59,7 @@ end function
 
 ' Título de cada filtro en los botones.
 function SearchFilterTitle(name as string) as string
-    titles = { sort: "Prioridad", date: "Fecha", type: "Tipo", dur: "Duración" }
+    titles = { sort: "Ordenar", date: "Fecha", type: "Tipo", dur: "Duración" }
     if titles[name] <> invalid then return titles[name]
     return name
 end function
@@ -75,7 +77,7 @@ function SearchNormalizeFilters(filters as dynamic) as object
             end if
         end for
     end for
-    ' Canales y listas no admiten fecha, duración ni prioridad en YouTube.
+    ' Canales y listas no admiten fecha, duración ni orden en YouTube.
     if out.type = "channel" or out.type = "playlist"
         out.date = 0
         out.dur = 0
@@ -106,6 +108,39 @@ function SearchChipText(filters as object, name as string) as string
     return SearchFilterTitle(name)
 end function
 
+' true si se piden los más recientes primero (orden propio de la app, no de YouTube).
+function SearchSortsByAge(filters as dynamic) as boolean
+    return SearchNormalizeFilters(filters).sort = 9
+end function
+
+' true si el texto es un enlace o un ID de vídeo (no se manda a las sugerencias).
+function SearchLooksLikeLink(text as string) as boolean
+    lower = LCase(text)
+    if lower.Instr("youtu") >= 0 or lower.Instr("http") >= 0 or lower.Instr("/") >= 0 then return true
+    return UVideoIdFromInput(text) <> invalid
+end function
+
+' Ordena del más reciente al más antiguo; lo que no tiene fecha legible va al final.
+function SearchSortByAge(items as object) as object
+    known = []
+    unknown = []
+    for each item in items
+        age = SearchAgeSeconds(item.when)
+        if age >= 0
+            item.agekey = age
+            known.Push(item)
+        else
+            unknown.Push(item)
+        end if
+    end for
+    known.SortBy("agekey")
+    for each item in known
+        item.Delete("agekey")
+    end for
+    known.Append(unknown)
+    return known
+end function
+
 ' false si el filtro no se aplica con el tipo elegido (canales y listas solo admiten el tipo).
 function SearchFilterApplies(filters as object, name as string) as boolean
     if name = "type" then return true
@@ -124,7 +159,7 @@ end function
 function SearchParamBytes(filters as dynamic) as object
     f = SearchNormalizeFilters(filters)
     bytes = []
-    if f.sort > 0 then bytes.Append([8, f.sort])
+    if f.sort = 3 then bytes.Append([8, 3])
     inner = []
     if f.date > 0 then inner.Append([8, f.date])
     typeCode = 1

@@ -38,5 +38,5 @@ open(sys.argv[2], "w").write(s)
 PY
 cd "$OUT"
 "$HERE"/tools/node_modules/.bin/brs --root "$OUT" source/Config.brs source/Util.brs source/Search.brs source/Store.brs source/Http.brs source/Dash.brs source/Innertube.brs tests/test.brs > "$OUT/salida.txt" 2>&1 || true
-grep -E "^(FAIL|FAILED|ALL OK)|\.brs\(" "$OUT/salida.txt" || true
+grep -E "^(FAIL|FAILED|ALL OK|comprobaciones)|\.brs\(" "$OUT/salida.txt" || true
 grep -q "^ALL OK" "$OUT/salida.txt" || { echo "Las pruebas no han pasado (salida completa en $OUT/salida.txt)"; exit 1; }

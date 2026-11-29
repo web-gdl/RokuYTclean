@@ -12,7 +12,6 @@ sub init()
     m.pending = invalid
     m.optionItem = invalid
     m.optionActs = []
-    m.lastQuery = ""
 
     ' Estado compartido con los hilos Task.
     m.dash = CreateObject("roSGNode", "DashServerTask")
@@ -20,6 +19,33 @@ sub init()
     m.dash.control = "run"
 
     m.home = pushView("HomeView", invalid)
+    showNoticeOnce()
+end sub
+
+' Aviso único al estrenar 0.2.0: el historial pasa a estar activado (antes no).
+sub showNoticeOnce()
+    if StoreRawRead("notice") <> "" then return
+    StoreWrite("notice", "0.2.0")
+    if not StoreSettings().history then return
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "Novedad: vistos recientemente"
+    dialog.message = [
+        "YT Clean ahora recuerda en esta Roku los vídeos que ves y lo que buscas, para mostrártelo al abrir la app y al buscar."
+        "No sale de la tele. Puedes desactivarlo o borrarlo en Ajustes."
+    ]
+    dialog.buttons = ["Entendido", "Desactivar historial"]
+    openDialog(dialog, "onNoticeButton")
+end sub
+
+sub onNoticeButton()
+    if m.dialog = invalid then return
+    if m.dialog.buttonSelected = 1
+        settings = StoreSettings()
+        settings.history = false
+        StoreSaveSettings(settings)
+        m.pending = { act: "changed", text: "Historial desactivado" }
+    end if
+    closeDialog()
 end sub
 
 ' --- Pila de pantallas ------------------------------------------------------
@@ -84,10 +110,10 @@ sub perform(action as dynamic)
     else if act = "close"
         popView()
     else if act = "search"
-        if not topIs("SearchView") then pushView("SearchView", { initial: m.lastQuery })
+        ' Se abre vacío: así se ven las búsquedas recientes (la última es la primera).
+        if not topIs("SearchView") then pushView("SearchView", { filtersnote: UStr(action.filtersnote) })
     else if act = "submitsearch"
         if topIs("SearchView") then popView()
-        m.lastQuery = action.text
         m.home.query = action.text
     else if act = "filter"
         showFilter(action.name, action.filters)
@@ -192,7 +218,10 @@ sub showOptions(item as object)
     if UStr(item.channelid) <> ""
         name = UStr(item.channel)
         if name = "" then name = "el canal"
-        if kind <> "channel" and not topIs("ChannelView")
+        ' En la pantalla de ese mismo canal no tiene sentido «Ir a»; en una lista, sí.
+        sameChannel = false
+        if topIs("ChannelView") then sameChannel = (m.stack.Peek().channelid = item.channelid)
+        if kind <> "channel" and not sameChannel
             labels.Push("Ir a " + UTruncate(name, 28))
             m.optionActs.Push("channel")
         end if
@@ -202,6 +231,10 @@ sub showOptions(item as object)
             labels.Push("Suscribirse a " + UTruncate(name, 26))
         end if
         m.optionActs.Push("sub")
+    end if
+    if (kind = "video" or kind = "") and StoreIsInHistory(item.id)
+        labels.Push("Quitar del historial")
+        m.optionActs.Push("unhistory")
     end if
     labels.Push("Cancelar")
     m.optionActs.Push("cancel")
@@ -231,13 +264,18 @@ sub onOptionButton()
         outcome = StoreToggleSaved(item)
         text = "Quitado de guardados"
         if outcome = "on" then text = "Guardado"
-        if outcome = "full" then text = "No caben más vídeos guardados. Quita alguno para guardar otro."
+        if outcome = "full" then text = "Has llegado al máximo de " + CfgLimits().saved.ToStr() + " vídeos guardados. Quita alguno para guardar otro."
+        if outcome = "nospace" then text = "No queda espacio en la Roku para guardarlo. Quita algún guardado o canal."
         m.pending = { act: "changed", text: text }
+    else if act = "unhistory"
+        StoreRemoveHistory(item.id)
+        m.pending = { act: "changed", text: "Quitado del historial" }
     else if act = "sub"
         outcome = StoreToggleSub(item.channelid, UStr(item.channel))
         text = "Ya no sigues a " + UStr(item.channel)
         if outcome = "on" then text = "Ahora sigues a " + UStr(item.channel)
         if outcome = "full" then text = "Has llegado al máximo de " + CfgLimits().subs.ToStr() + " canales."
+        if outcome = "nospace" then text = "No queda espacio en la Roku para seguir otro canal. Quita algún guardado o canal."
         m.pending = { act: "changed", text: text }
     end if
     closeDialog()
@@ -260,7 +298,7 @@ sub showFilter(name as string, filters as object)
     dialog = CreateObject("roSGNode", "StandardMessageDialog")
     dialog.title = SearchFilterTitle(name)
     if name = "sort"
-        dialog.message = ["Popularidad muestra primero los vídeos con más vistas. Para ver lo más reciente, usa el filtro Fecha."]
+        dialog.message = ["YouTube ya no ordena por fecha: «Más recientes» ordena aquí por fecha los 60 resultados más relevantes. Para ver solo lo nuevo, combínalo con el filtro Fecha."]
     else if name = "type"
         dialog.message = ["Los canales y las listas solo se pueden filtrar por tipo."]
     end if
@@ -316,7 +354,8 @@ sub showAbout()
     dialog.title = "YT Clean para Roku " + CfgVersion()
     dialog.message = [
         "Vídeos de YouTube sin anuncios, sin cuenta y sin rastreo, con el reproductor de la Roku."
-        "La tele habla directamente con YouTube; no hay ningún servidor de YT Clean. Con SponsorBlock activado, sponsor.ajay.app recibe solo 4 caracteres del hash del ID del vídeo."
+        "La tele habla directamente con YouTube; no hay ningún servidor de YT Clean. Con SponsorBlock activado, sponsor.ajay.app recibe solo 4 caracteres del hash del ID del vídeo. Con las sugerencias activadas, YouTube recibe lo que escribes mientras escribes (sin cuenta ni cookies)."
+        "El historial y las búsquedas recientes se guardan solo en esta Roku."
         "Proyecto personal, sin afiliación con YouTube ni con Google."
     ]
     dialog.buttons = ["Cerrar"]

@@ -8,7 +8,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MUTATIONS = [
     ("app/source/Search.brs", "inner.Append([16, typeCode])", "inner.Append([16, 1])", "tipo ignorado"),
     ("app/source/Search.brs", 'if f.type = "live" then inner.Append([64, 1])', "", "sin marca de directo"),
-    ("app/source/Search.brs", "if f.sort > 0 then bytes.Append([8, f.sort])", "", "prioridad ignorada"),
+    ("app/source/Search.brs", "if f.sort = 3 then bytes.Append([8, 3])", "", "orden por vistas ignorado"),
+    ("app/source/Search.brs", "if f.sort = 3 then bytes.Append([8, 3])", "if f.sort > 0 then bytes.Append([8, f.sort])", "«más recientes» enviado a YouTube"),
+    ("app/source/Search.brs", 'known.SortBy("agekey")', 'known.SortBy("agekey", "r")', "orden por fecha invertido"),
+    ("app/source/Search.brs", "    known.Append(unknown)", "    unknown.Append(known)\n    known = unknown", "sin fecha primero"),
     ("app/source/Search.brs", "    if out.type = \"channel\" or out.type = \"playlist\"\n        out.date = 0", "    if false\n        out.date = 0", "canales con filtros de vídeo"),
     ("app/source/Util.brs", 'out = out + "="\n        end if\n        if i + 2', 'out = out + "A"\n        end if\n        if i + 2', "relleno Base64"),
     ("app/source/Util.brs", "+ (low - &hDC00)", "+ low", "pares sustitutos"),
@@ -24,7 +27,12 @@ MUTATIONS = [
     ("app/source/Innertube.brs", 'if style.Instr("LIVE_NOW") >= 0 then item.live = true', "", "insignia de directo"),
     ("app/source/Innertube.brs", "if item.kind = wanted and SearchKeepByDate(item, f.date) then kept.Push(item)", "if item.kind = wanted then kept.Push(item)", "sin filtro propio de fecha"),
     ("app/source/Innertube.brs", 'if text.Left(2) = "//" then return "https:" + text', "", "miniaturas sin https"),
-    ("app/source/Store.brs", 'if not StoreWrite("saved", list) then return "full"', 'StoreWrite("saved", list)', "guardado sin aviso de espacio"),
+    ("app/source/Store.brs", 'if not StoreWrite("saved", list) then return "nospace"', 'StoreWrite("saved", list)', "guardado sin aviso de espacio"),
+    ("app/source/Store.brs", "                while UByteLen(text) > room and StoreShrink(spare)", "                while false and StoreShrink(spare)", "sin recuperar espacio"),
+    ("app/source/Store.brs", '    if not StoreSettings().history then return []\n    return StoreRead("history", [])', '    return StoreRead("history", [])', "historial visible estando desactivado"),
+    ("app/source/Innertube.brs", 'if isList and model["contentId"].Left(2) = "RD" then return invalid', "", "mezclas como listas"),
+    ("app/source/Innertube.brs", "&ie=utf-8&oe=utf-8", "", "sugerencias sin UTF-8"),
+    ("app/source/Search.brs", 'if lower.Instr("youtu") >= 0 or lower.Instr("http") >= 0 or lower.Instr("/") >= 0 then return true', "", "enlaces enviados a sugerencias"),
     ("app/source/Store.brs", "history: true, suggest: true", "history: false, suggest: true", "historial desactivado por defecto"),
 ]
 

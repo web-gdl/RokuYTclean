@@ -2,6 +2,18 @@
 
 YouTube cambia a menudo y no ofrece una vía oficial para esto. Lo habitual es que un día fallen la búsqueda o, más a menudo, la reproducción de todos los vídeos.
 
+## 0. Prueba de contrato con YouTube
+
+El flujo **Contrato con YouTube** (`.github/workflows/contrato-youtube.yml`) se ejecuta cada lunes y a mano desde **Actions**. Hace búsquedas reales y comprueba:
+
+- que cada filtro hace lo que dice (fechas, duraciones, tipos, orden por vistas);
+- que las sugerencias responden en el formato esperado, también con acentos;
+- que siguen existiendo los bloques que lee la app.
+
+Si falla, el resumen del job dice qué cambió. Usa los mismos parámetros que genera la app (`app/source/Search.brs`).
+
+Las muestras de respuestas reales (`tests/live-samples/`) se pueden renovar desde las anotaciones «TROZO i/n» de ese job.
+
 ## 1. Ver el error
 
 ### En la propia tele

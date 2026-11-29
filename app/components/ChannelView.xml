@@ -9,6 +9,8 @@
         <!-- { id, name } de una lista de reproducción de YouTube -->
         <field id="playlist" type="assocarray" onChange="onPlaylist" />
         <field id="refresh" type="boolean" alwaysNotify="true" onChange="onRefresh" />
+        <!-- ID del canal que se muestra ("" en una lista), para el menú de acciones. -->
+        <field id="channelid" type="string" />
     </interface>
     <script type="text/brightscript" uri="pkg:/source/Config.brs" />
     <script type="text/brightscript" uri="pkg:/source/Util.brs" />

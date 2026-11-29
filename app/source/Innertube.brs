@@ -161,6 +161,8 @@ function YtItemFromLockup(model as dynamic) as dynamic
     isVideo = (contentType = "LOCKUP_CONTENT_TYPE_VIDEO")
     isList = (contentType = "LOCKUP_CONTENT_TYPE_PLAYLIST" or contentType = "LOCKUP_CONTENT_TYPE_SHOW" or contentType = "LOCKUP_CONTENT_TYPE_PODCAST")
     if not isVideo and not isList then return invalid
+    ' Las mezclas automáticas («Mix», RD…) no se pueden abrir como lista.
+    if isList and model["contentId"].Left(2) = "RD" then return invalid
     item = YtNewItem(model["contentId"])
     meta = UDig(model, ["metadata", "lockupMetadataViewModel"])
     item.title = YtText(UDig(meta, ["title"]))
@@ -267,19 +269,39 @@ end function
 ' Búsqueda (solo al enviar; sin tendencias ni recomendaciones) con los filtros de
 ' Search.brs. Solo se devuelven resultados del tipo elegido, y con un filtro de
 ' fecha se descartan los que YouTube cuela fuera de rango.
+' «Más recientes»: YouTube ya no ordena por fecha, así que se piden hasta 3
+' páginas por relevancia (unos 60 resultados) y se ordenan aquí por fecha. En ese
+' modo no hay más páginas.
 function YtSearch(query as string, cont as string, visitor as string, filters as dynamic) as object
     f = SearchNormalizeFilters(filters)
-    if cont <> ""
-        body = { "continuation": cont }
-    else
-        body = { "query": query, "params": SearchParams(f) }
+    byAge = SearchSortsByAge(f) and cont = ""
+    pages = 1
+    if byAge then pages = 3
+    items = []
+    nextCont = cont
+    visitorOut = ""
+    for page = 1 to pages
+        if nextCont <> ""
+            body = { "continuation": nextCont }
+        else
+            body = { "query": query, "params": SearchParams(f) }
+        end if
+        response = YtPost("search", CfgWebClient(), body, visitor)
+        if response.error <> ""
+            if items.Count() > 0 then exit for
+            return { items: [], cont: "", error: response.error }
+        end if
+        if visitorOut = "" then visitorOut = UStr(UDig(response.json, ["responseContext", "visitorData"]))
+        result = YtListResult(response.json, not StoreSettings().shorts)
+        items.Append(YtFilterResults(result.items, f))
+        nextCont = result.cont
+        if nextCont = "" then exit for
+    end for
+    if byAge
+        items = SearchSortByAge(items)
+        nextCont = ""
     end if
-    response = YtPost("search", CfgWebClient(), body, visitor)
-    if response.error <> "" then return { items: [], cont: "", error: response.error }
-    result = YtListResult(response.json, not StoreSettings().shorts)
-    result.items = YtFilterResults(result.items, f)
-    result.visitor = UStr(UDig(response.json, ["responseContext", "visitorData"]))
-    return result
+    return { items: items, cont: nextCont, error: "", visitor: visitorOut }
 end function
 
 ' Solo los resultados del tipo buscado y, con filtro de fecha, dentro del rango.
@@ -366,7 +388,7 @@ end function
 
 function YtSuggestUrl(text as string) as string
     locale = YtLocale()
-    return "https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt&xhr=t&hl=" + locale.hl + "&gl=" + locale.gl + "&q=" + UUrlEncode(text)
+    return "https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt&xhr=t&ie=utf-8&oe=utf-8&hl=" + locale.hl + "&gl=" + locale.gl + "&q=" + UUrlEncode(text)
 end function
 
 ' Sugerencias de YouTube para lo que se está escribiendo. Sin cookies ni cuenta.
