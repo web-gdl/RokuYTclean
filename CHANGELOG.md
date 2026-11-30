@@ -1,5 +1,15 @@
 # Novedades
 
+## 0.2.1 — 30-nov-2026
+
+**Corregido**
+
+- **«Enviar a Roku» desde YT Clean para Android fallaba** con «failed to connect to … (port 8060)» cuando la Roku tenía limitado o desactivado el control por apps móviles, o había cambiado de IP. Ahora, con YT Clean abierta en la tele, el celular le manda el vídeo **directo a su servidor** (`POST /ytclean/play`, puerto 9087), sin pasar por el 8060. Necesita YT Clean para Android **0.11.0** o posterior.
+
+**Nuevo**
+
+- `GET /ytclean`: la app responde quién es (nombre, versión), para que el celular la encuentre.
+
 ## 0.2.0 — 29-nov-2026
 
 **Nuevo**

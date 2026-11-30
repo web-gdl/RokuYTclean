@@ -236,6 +236,26 @@ function CastHttpResponse(status as string, headers as object, body as string) a
     return out + body
 end function
 
+' --- Envío directo desde la app YT Clean de Android ---------------------------
+
+' Cuerpo de POST /ytclean/play («v=ID&t=SEGUNDOS») -> { id, t }, o invalid si
+' el ID no es de un vídeo.
+function CastParsePlay(body as string) as dynamic
+    form = CastParseForm(body)
+    id = UStr(form["v"]).Trim()
+    if not CastIsVideoId(id) then return invalid
+    t = 0
+    raw = UStr(form["t"])
+    if CreateObject("roRegex", "^[0-9]{1,6}$", "").IsMatch(raw) then t = raw.ToInt()
+    return { id: id, t: t }
+end function
+
+' Respuesta de GET /ytclean: la app Android la usa para saber que YT Clean está
+' abierta en esta tele y en qué puerto.
+function CastInfoJson(name as string) as string
+    return FormatJson({ app: "YT Clean", version: CfgVersion(), name: name, api: 1 })
+end function
+
 ' La misma respuesta sin cuerpo (para HEAD).
 function CastHeadOnly(response as string) as string
     crlf = Chr(13) + Chr(10)

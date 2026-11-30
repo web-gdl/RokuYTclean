@@ -127,4 +127,13 @@ curl -d '' "http://IP-DE-LA-TELE:8060/launch/dev?contentId=ID_DEL_VIDEO&t=90"
 curl -d '' "http://IP-DE-LA-TELE:8060/input?contentId=ID_DEL_VIDEO"
 ```
 
-`contentId` admite el ID o el enlace completo del vídeo; cualquier otra cosa se ignora. Requiere **Configuración → Sistema → Configuración avanzada del sistema → Control por aplicaciones móviles** en «Predeterminado» o «Permisivo».
+`contentId` admite el ID o el enlace completo del vídeo; cualquier otra cosa se ignora. Requiere **Configuración → Sistema → Configuración avanzada del sistema → Control por aplicaciones móviles → Acceso a la red** en «Activado» (en versiones anteriores, «Predeterminado» o «Permisivo»).
+
+Con la app **abierta** también puedes mandarle un vídeo directamente a su propio servidor, sin el puerto 8060 (desde 0.2.1; con «Recibir del celular» activado):
+
+```bash
+curl http://IP-DE-LA-TELE:9087/ytclean                              # {"app":"YT Clean","version":"0.2.1",...}
+curl -d 'v=ID_DEL_VIDEO&t=90' http://IP-DE-LA-TELE:9087/ytclean/play # {"ok":true}
+```
+
+Si el 9087 está ocupado, la app usa el siguiente libre hasta el 9092 (se ve en **Ajustes → Diagnóstico**).

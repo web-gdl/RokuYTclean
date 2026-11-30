@@ -35,7 +35,13 @@ El celular queda vinculado de forma permanente: cada vez que abras YT Clean en l
 
 En el reproductor del celular: **Más → Enviar a Roku**, elige la Roku y **«En YT Clean de la Roku»**. La Roku abre YT Clean (aunque estuviera cerrada) y el vídeo sigue en el mismo punto en que iba en el celular.
 
-> Esta opción llega con la versión de la app Android que incluye el cambio «Enviar a Roku: usar YT Clean para Roku» (repositorio [web-gdl/YTClean](https://github.com/web-gdl/YTClean)). Con versiones anteriores, «Enviar a Roku» usa la app oficial de YouTube de la Roku.
+> Necesita **YT Clean para Android 0.11.0 o posterior** ([descargar APK](https://github.com/web-gdl/YTClean/releases/latest/download/YTClean.apk)). Con versiones anteriores, «Enviar a Roku» usa el puerto 8060 de la Roku y puede fallar con «failed to connect to … (port 8060)».
+
+**Cómo llega el vídeo:**
+
+- **Con YT Clean abierta en la tele** (lo más fiable): el celular lo manda directo a la app (`POST http://IP-DE-LA-TELE:9087/ytclean/play`). No depende del ajuste de control por apps móviles de la Roku.
+- **Con YT Clean cerrada:** el celular pide a la Roku que la abra (puerto 8060). Para eso la Roku necesita **Configuración → Sistema → Configuración avanzada del sistema → Control por aplicaciones móviles → Acceso a la red: «Activado»** (en versiones anteriores, «Predeterminado» o «Permisivo»).
+- Si la tele cambió de IP, el celular la vuelve a buscar en la Wi-Fi y guarda la nueva. Si aun así no responde, explica qué revisar (tele encendida, misma Wi-Fi, el ajuste anterior).
 
 ## Qué se puede hacer desde el celular
 
