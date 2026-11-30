@@ -19,7 +19,8 @@
 
 - Prueba de contrato semanal contra YouTube real (`.github/workflows/contrato-youtube.yml`): valores de cada filtro, formato de las respuestas y sugerencias.
 - Pruebas del analizador con respuestas reales capturadas (canal, lista, «show», directo, vídeo), ~310 comprobaciones.
-- Prueba de mutaciones (`tests/mutate.py`, 17/17 detectadas) y comprobación de nodos y campos de los XML (`tests/check-xml.mjs`), ambas en CI.
+- Prueba de mutaciones (`tests/mutate.py`, 18/18 detectadas) y comprobación de nodos y campos de los XML (`tests/check-xml.mjs`), ambas en CI.
+
 ## 0.2.1 — 30-nov-2026
 
 **Corregido**
