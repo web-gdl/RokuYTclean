@@ -222,6 +222,19 @@ function respond(request as object, key as string) as string
         end if
         if method = "POST" then return launch(request, key)
     end if
+    ' Envío directo desde la app YT Clean de Android: no depende del control
+    ' por apps móviles de la Roku (puerto 8060), solo de que la app esté abierta.
+    if path = "/ytclean" and (method = "GET" or method = "HEAD")
+        answer = CastHttpResponse("200 OK", [["Content-Type", "application/json"]], CastInfoJson(m.top.devicename))
+        if method = "HEAD" then answer = CastHeadOnly(answer)
+        return answer
+    end if
+    if path = "/ytclean/play" and method = "POST"
+        play = CastParsePlay(request.body)
+        if play = invalid then return CastHttpResponse("400 Bad Request", [["Content-Type", "application/json"]], FormatJson({ ok: false, error: "ID de vídeo no válido" }))
+        m.top.event = { type: "play", id: play.id, t: play.t }
+        return CastHttpResponse("200 OK", [["Content-Type", "application/json"]], FormatJson({ ok: true }))
+    end if
     if path = "/apps/youtube/run" and method = "DELETE"
         m.top.event = { type: "stop" }
         return CastHttpResponse("200 OK", [], "")

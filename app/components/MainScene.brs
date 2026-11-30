@@ -499,6 +499,9 @@ sub onDialEvent(event as object)
     if data = invalid then return
     if data.type = "pairing"
         toast("Conectando con el celular...")
+    else if data.type = "play"
+        ' Vídeo enviado con «Enviar a Roku» desde la app YT Clean de Android.
+        afterDialog({ act: "play", item: { id: data.id, title: "", channel: "", channelid: "", dur: "", start: UInt(data.t) } })
     else if data.type = "failed"
         toast("No se pudo conectar con el celular. Vuelve a intentarlo.")
     else if data.type = "stop"

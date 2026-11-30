@@ -74,7 +74,7 @@ Tres piezas, como en una tele con la app oficial:
 
 La sesión solo se abre cuando un celular busca la tele, al pedir un código o si hay celulares vinculados; sin ellos, se cierra tras 15 min sin actividad (nunca con un vídeo en curso o un celular conectado). Un celular queda «vinculado» solo si se conecta en la hora siguiente a generar un código.
 
-**Por qué el celular solo ve la app abierta.** Una app instalada en modo desarrollador no puede registrar un nombre DIAL en el servidor de la propia Roku (puerto 8060), que es el que permite al celular abrir una app cerrada. Por eso YT Clean lleva su propio servidor, que solo existe mientras la app está abierta. La app YT Clean de Android, en cambio, usa ECP (`/launch/dev?contentId=…`), que sí abre la app cerrada.
+**Por qué el celular solo ve la app abierta.** Una app instalada en modo desarrollador no puede registrar un nombre DIAL en el servidor de la propia Roku (puerto 8060), que es el que permite al celular abrir una app cerrada. Por eso YT Clean lleva su propio servidor, que solo existe mientras la app está abierta. La app YT Clean de Android (0.11.0+) primero busca ese servidor (`GET /ytclean`) y, si la app está abierta, le manda el vídeo con `POST /ytclean/play` (`v=ID&t=SEGUNDOS`), sin pasar por el puerto 8060; si está cerrada, usa ECP (`/launch/dev?contentId=…`), que sí la abre pero depende del ajuste «Control por aplicaciones móviles» de la Roku.
 
 **Límite conocido.** El `ctt` que algunos celulares envían con `setPlaylist` (credencial de su cuenta para vídeos con restricción de edad o privados) se ignora: YT Clean no usa cuentas.
 

@@ -11,7 +11,7 @@
   &nbsp;·&nbsp; Roku TV o reproductor Roku en modo desarrollador
 </p>
 
-**Versión 0.3.0** (30-nov-2026) · filtros de búsqueda (orden, fecha, tipo, duración), canales y listas en los resultados, además de «Vistos recientemente» al abrir, sugerencias, historial de búsquedas y envío desde el celular. Ver [novedades](CHANGELOG.md).
+**Versión 0.3.0** (30-nov-2026) · filtros de búsqueda (orden, fecha, tipo, duración), canales y listas en los resultados, además de «Vistos recientemente» al abrir, sugerencias, historial de búsquedas envío desde el celular y, desde 0.2.1, «Enviar a Roku» de YT Clean para Android directo a la app abierta. Ver [novedades](CHANGELOG.md).
 
 > Las capturas son de la app real ejecutada en el simulador [brs-engine](https://github.com/lvcabral/brs-engine), con títulos, canales y miniaturas de ejemplo (inventados). La del reproductor y los diagramas son ilustraciones.
 
