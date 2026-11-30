@@ -6,6 +6,7 @@ sub init()
     m.cont = ""
     m.loading = false
     m.task = invalid
+    m.autoLoads = 0
     m.seen = {}
     m.grid.observeField("itemSelected", "onItemSelected")
     m.grid.observeField("itemFocused", "onItemFocused")
@@ -13,6 +14,17 @@ end sub
 
 sub onHeading()
     m.heading.text = m.top.heading
+end sub
+
+sub onShowHeading()
+    m.heading.visible = m.top.showheading
+    if m.top.showheading
+        m.grid.translation = [0, 64]
+        m.status.translation = [0, 220]
+    else
+        m.grid.translation = [0, 0]
+        m.status.translation = [0, 150]
+    end if
 end sub
 
 sub onActive()
@@ -26,6 +38,7 @@ sub onFeed()
     m.loading = false
     m.seen = {}
     m.seen.SetModeCaseSensitive()
+    m.autoLoads = 0
     m.grid.content = CreateObject("roSGNode", "ContentNode")
     m.top.count = 0
 
@@ -33,7 +46,7 @@ sub onFeed()
     if kind = "saved" or kind = "history"
         appendItems(StoreRead(kind, []))
         if m.top.count = 0 then m.status.text = m.top.emptytext else m.status.text = ""
-    else if kind = "search" or kind = "channel" or kind = "subs"
+    else if kind = "search" or kind = "channel" or kind = "playlist" or kind = "subs"
         loadPage("")
     else
         m.status.text = m.top.emptytext
@@ -60,7 +73,18 @@ sub onResult(event as object)
     m.loading = false
     m.cont = ""
     if result.cont <> invalid then m.cont = result.cont
+    before = m.top.count
     if result.items <> invalid then appendItems(result.items)
+    ' Si los filtros dejaron la página casi vacía (o no añadió nada), se pide la
+    ' siguiente sin esperar a que se mueva el foco; como mucho 4 veces seguidas.
+    if result.error = invalid or result.error = ""
+        if m.cont <> "" and (m.top.count < 6 or m.top.count = before) and m.autoLoads < 4
+            m.autoLoads = m.autoLoads + 1
+            loadPage(m.cont)
+            return
+        end if
+    end if
+    m.autoLoads = 0
     message = ""
     if result.error <> invalid then message = result.error
     if m.top.count > 0
@@ -78,20 +102,24 @@ sub appendItems(items as object)
     for each item in items
         if item.id <> invalid and not m.seen.DoesExist(item.id)
             m.seen[item.id] = true
+            kind = UStr(item.kind)
+            if kind = "" then kind = "video"
             entry = {
                 id: item.id
+                kind: kind
                 title: UStr(item.title)
                 channel: UStr(item.channel)
                 channelid: UStr(item.channelid)
                 dur: UStr(item.dur)
                 live: UTrue(item.live)
+                count: UStr(item.count)
                 meta: UJoin([UStr(item.views), UStr(item.when)])
                 pos: UInt(item.pos)
                 len: UInt(item.len)
             }
             node = content.createChild("ContentNode")
             node.title = entry.title
-            node.hdposterurl = UThumb(entry.id)
+            if UStr(item.thumb) <> "" then node.hdposterurl = UStr(item.thumb) else node.hdposterurl = UThumb(entry.id)
             node.addFields({ item: entry })
         end if
     end for
@@ -108,7 +136,18 @@ end function
 
 sub onItemSelected()
     node = m.grid.content.getChild(m.grid.itemSelected)
-    if node <> invalid then m.top.action = { act: "play", item: node.item }
+    if node <> invalid then openItem(node.item)
+end sub
+
+' Un vídeo se reproduce; un canal o una lista se abren.
+sub openItem(item as object)
+    if item.kind = "channel"
+        m.top.action = { act: "channel", id: item.id, name: item.title }
+    else if item.kind = "playlist"
+        m.top.action = { act: "playlist", id: item.id, name: item.title }
+    else
+        m.top.action = { act: "play", item: item }
+    end if
 end sub
 
 ' Al acercarse al final se pide la página siguiente.
@@ -125,7 +164,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         return true
     else if key = "play"
         item = focusedItem()
-        if item <> invalid then m.top.action = { act: "play", item: item }
+        if item <> invalid then openItem(item)
         return true
     end if
     return false

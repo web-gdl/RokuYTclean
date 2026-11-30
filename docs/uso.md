@@ -58,6 +58,25 @@ El último elemento, **Teclado completo**, abre el teclado del sistema de la Rok
 
 Las sugerencias aparecen un segundo después de dejar de teclear. Si prefieres que lo que escribes no salga de la tele hasta que buscas, desactívalas en **Ajustes → Sugerencias al escribir**.
 
+## Filtros de la búsqueda
+
+En **Inicio** y en **Buscar**, arriba, está el cuadro de búsqueda (**OK** sobre él abre la pantalla de búsqueda). En Inicio, debajo, tus **Vistos recientemente**; en Buscar, los resultados con cuatro **filtros** bajo el cuadro:
+
+| Filtro | Opciones |
+|---|---|
+| **Ordenar** | Relevancia · Más vistos primero · Más recientes primero |
+| **Fecha** | Cualquiera · Última hora · Hoy · Esta semana · Este mes · Este año |
+| **Tipo** | Vídeos · En directo · Canales · Listas |
+| **Duración** | Cualquiera · < 4 min · 4-20 min · > 20 min |
+
+![Filtros de la búsqueda](img/filtros.png)
+
+Desde los resultados, **Arriba** lleva a los filtros; **Izquierda/Derecha** cambia de filtro y **OK** muestra sus opciones (la elegida lleva «(actual)»). Un filtro distinto del normal se ve resaltado; los que no se aplican (fecha y duración con canales o listas) aparecen apagados. Los resultados se recargan al elegir.
+
+- **Más recientes primero** ordena en la tele los ~60 resultados más relevantes por su fecha: YouTube ya no ordena las búsquedas por fecha. Para ver solo lo nuevo, combínalo con **Fecha**.
+- **Fecha** se comprueba también en la tele: YouTube cuela vídeos más antiguos en «Última hora» y «Hoy», y la app los quita.
+- Con **Tipo → Canales**, **OK** abre el canal; con **Listas**, abre la lista de reproducción con sus vídeos. Las mezclas automáticas de YouTube («Mix») no se muestran como listas.
+
 ## Resultados, canales y acciones
 
 ![Resultados](img/resultados.png)

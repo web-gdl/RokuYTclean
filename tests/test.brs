@@ -17,7 +17,9 @@ sub main()
     ' --- Listas
     json = ParseJson(ReadAsciiFile("pkg:/tests/search.json"))
     r = YtListResult(json, true)
-    check("search count hide shorts", r.items.Count(), 3)
+    check("search count hide shorts", r.items.Count(), 4)
+    check("search videos only", YtFilterResults(r.items, invalid).Count(), 3)
+    check("search playlist parsed", YtFilterResults(r.items, { type: "playlist" })[0].id, "PLxxxx")
     check("search cont", r.cont, "TOKEN123")
     check("v1 id", r.items[0].id, "AAAAAAAAAAa")
     check("v1 title", r.items[0].title, "Primer vídeo")
@@ -32,7 +34,8 @@ sub main()
     check("lockup channel", r.items[2].channel, "Canal Tres")
     check("lockup when", r.items[2].when, "hace 2 días")
     r2 = YtListResult(json, false)
-    check("search count with shorts", r2.items.Count(), 5)
+    check("search count with shorts", r2.items.Count(), 6)
+    check("search videos with shorts", YtFilterResults(r2.items, invalid).Count(), 5)
 
     ' --- RSS
     items = YtParseFeed(ReadAsciiFile("pkg:/tests/feed.txt"), 1794700800)
@@ -315,6 +318,173 @@ sub main()
     check("clock", UClock(332), "5:32")
     check("clock h", UClock(3723), "1:02:03")
     check("clock 0", UClock(5), "0:05")
+
+    ' ===== 0.3.0: filtros, tipos de resultado y listas =====
+    ' --- Filtros de búsqueda (valores comprobados contra YouTube real en tests/live)
+    check("p base", SearchParams(invalid), "EgIQAQ%3D%3D")
+    check("p defaults", SearchParams(SearchDefaultFilters()), "EgIQAQ%3D%3D")
+    check("p popular", SearchParams({ sort: 3 }), "CAMSAhAB")
+    check("p hour", SearchParams({ date: 1 }), "EgQIARAB")
+    check("p today", SearchParams({ date: 2 }), "EgQIAhAB")
+    check("p week", SearchParams({ date: 3 }), "EgQIAxAB")
+    check("p month", SearchParams({ date: 4 }), "EgQIBBAB")
+    check("p year", SearchParams({ date: 5 }), "EgQIBRAB")
+    check("p short", SearchParams({ dur: 1 }), "EgQQARgB")
+    check("p medium", SearchParams({ dur: 3 }), "EgQQARgD")
+    check("p long", SearchParams({ dur: 2 }), "EgQQARgC")
+    check("p live", SearchParams({ type: "live" }), "EgQQAUAB")
+    check("p channel", SearchParams({ type: "channel" }), "EgIQAg%3D%3D")
+    check("p playlist", SearchParams({ type: "playlist" }), "EgIQAw%3D%3D")
+    check("p combo", SearchParams({ sort: 3, date: 4, dur: 3 }), "CAMSBggEEAEYAw%3D%3D")
+    ' Orden por fecha retirado por YouTube: ya no se genera.
+    check("p date sort gone", SearchParams({ sort: 2 }), "EgIQAQ%3D%3D")
+    check("p wrong kinds", SearchParams({ sort: "3", date: "x", type: 5, dur: true }), "EgIQAQ%3D%3D")
+    check("p channel resets", SearchParams({ type: "channel", sort: 3, date: 2, dur: 1 }), "EgIQAg%3D%3D")
+    check("p live keeps date", SearchParams({ type: "live", date: 2 }), "EgYIAhABQAE%3D")
+    check("bytes popular", FormatJson(SearchParamBytes({ sort: 3 })), "[8,3,18,2,16,1]")
+    n = SearchNormalizeFilters({ type: "playlist", dur: 2 })
+    check("norm playlist dur", n.dur, 0)
+    check("norm keeps type", n.type, "playlist")
+    check("chip default", SearchChipText(SearchDefaultFilters(), "sort"), "Ordenar: Relevancia")
+    check("chip recent", SearchChipText({ sort: 9 }, "sort"), "Ordenar: Más recientes")
+    check("p recent is local", SearchParams({ sort: 9 }), "EgIQAQ%3D%3D")
+    check("p recent + week", SearchParams({ sort: 9, date: 3 }), "EgQIAxAB")
+    check("sorts by age", SearchSortsByAge({ sort: 9 }), true)
+    check("sorts by age no", SearchSortsByAge({ sort: 3 }), false)
+    check("chip dur", SearchChipText({ dur: 3 }, "dur"), "Duración: 4-20 min")
+    check("chip type", SearchChipText({ type: "live" }, "type"), "Tipo: En directo")
+    check("applies type", SearchFilterApplies({ type: "channel" }, "type"), true)
+    check("applies date channel", SearchFilterApplies({ type: "channel" }, "date"), false)
+    check("applies date video", SearchFilterApplies({ type: "video" }, "date"), true)
+    check("is default", SearchFilterIsDefault({ sort: 0 }, "sort"), true)
+    check("not default", SearchFilterIsDefault({ sort: 3 }, "sort"), false)
+    check("summary none", SearchFiltersSummary(SearchDefaultFilters()), "")
+    check("summary", SearchFiltersSummary({ sort: 3, date: 2, type: "live" }), "En directo · Más vistos primero · Hoy")
+    for each name in ["sort", "date", "type", "dur"]
+        for each option in SearchFilterOptions(name)
+            check("chip fits " + name + " " + option.short, (SearchFilterTitle(name) + ": " + option.short).Len() <= 22, true)
+        end for
+    end for
+
+    ' --- Base64 (RFC 4648)
+    check("b64 empty", UBase64([]), "")
+    check("b64 f", UBase64([102]), "Zg==")
+    check("b64 fo", UBase64([102, 111]), "Zm8=")
+    check("b64 foo", UBase64([102, 111, 111]), "Zm9v")
+    check("b64 foob", UBase64([102, 111, 111, 98]), "Zm9vYg==")
+    check("b64 fooba", UBase64([102, 111, 111, 98, 97]), "Zm9vYmE=")
+    check("b64 foobar", UBase64([102, 111, 111, 98, 97, 114]), "Zm9vYmFy")
+    check("b64 high", UBase64([255, 254, 253]), "//79")
+    check("same kind", USameKind(1, "1"), false)
+    check("same kind num", USameKind(1, 2.5), true)
+    check("same kind inv", USameKind(invalid, invalid), false)
+
+    ' --- Fechas de los resultados
+    check("age es h", SearchAgeSeconds("hace 3 horas"), 10800)
+    check("age es d", SearchAgeSeconds("Emitido hace 2 días"), 172800)
+    check("age en", SearchAgeSeconds("3 hours ago"), 10800)
+    check("age en streamed", SearchAgeSeconds("Streamed 5 days ago"), 432000)
+    check("age min", SearchAgeSeconds("hace 59 minutos"), 3540)
+    check("age mes", SearchAgeSeconds("hace 2 meses"), 5184000)
+    check("age año", SearchAgeSeconds("hace 1 año"), 31536000)
+    check("age none", SearchAgeSeconds(""), -1)
+    check("age invalid", SearchAgeSeconds(invalid), -1)
+    check("age text", SearchAgeSeconds("ayer"), -1)
+    check("keep hour 1h", SearchKeepByDate({ when: "hace 1 hora" }, 1), true)
+    check("drop hour 2h", SearchKeepByDate({ when: "hace 2 horas" }, 1), false)
+    check("drop hour 12h en", SearchKeepByDate({ when: "12 hours ago" }, 1), false)
+    check("keep today 1d", SearchKeepByDate({ when: "hace 1 día" }, 2), true)
+    check("drop today 2d", SearchKeepByDate({ when: "hace 2 días" }, 2), false)
+    check("keep week", SearchKeepByDate({ when: "hace 1 semana" }, 3), true)
+    check("keep month 4w", SearchKeepByDate({ when: "hace 4 semanas" }, 4), true)
+    check("drop month 2m", SearchKeepByDate({ when: "hace 2 meses" }, 4), false)
+    check("keep year 11m", SearchKeepByDate({ when: "hace 11 meses" }, 5), true)
+    check("drop year 2y", SearchKeepByDate({ when: "hace 2 años" }, 5), false)
+    check("keep no date", SearchKeepByDate({ when: "" }, 1), true)
+    check("keep any", SearchKeepByDate({ when: "hace 9 años" }, 0), true)
+    items = [
+        { kind: "video", when: "hace 1 hora" }
+        { kind: "video", when: "hace 12 horas" }
+        { kind: "channel", when: "" }
+        { kind: "video", when: "" }
+    ]
+    check("filter hour", YtFilterResults(items, { date: 1 }).Count(), 2)
+    check("filter channels", YtFilterResults(items, { type: "channel" }).Count(), 1)
+    lives = [{ kind: "video", live: true, when: "" }, { kind: "video", live: false, when: "Emitido hace 2 días" }, { kind: "video", when: "" }]
+    check("filter live only live", YtFilterResults(lives, { type: "live" }).Count(), 1)
+    check("filter all videos", YtFilterResults(items, invalid).Count(), 3)
+
+
+    ' --- Sugerencias reales (tests/live-samples, capturadas en CI)
+    sug = YtParseSuggest(ReadAsciiFile("pkg:/tests/live-samples/sugerencias_firefox.txt"), "pan")
+    check("sug ff count", sug.Count() >= 5, true)
+    check("sug ff first", sug[0], "pan casero")
+    check("sug ff max 8", sug.Count() <= 8, true)
+    ' Formato del cliente «youtube»: cada sugerencia es una lista [texto, tipo].
+    sug = YtParseSuggest("[" + Chr(34) + "p" + Chr(34) + ",[[" + Chr(34) + "uno" + Chr(34) + ",0],[" + Chr(34) + "dos" + Chr(34) + ",0]]]", "p")
+    check("sug nested", sug.Count(), 2)
+    check("sug nested text", sug[1], "dos")
+    check("sug garbage", YtParseSuggest("<html>error</html>", "x").Count(), 0)
+    check("sug skips query", YtParseSuggest("[" + Chr(34) + "pan" + Chr(34) + ",[" + Chr(34) + "Pan" + Chr(34) + "," + Chr(34) + "pan dulce" + Chr(34) + "]]", "pan").Count(), 1)
+
+    ' --- Orden por fecha propio (YouTube ya no lo hace)
+    sorted = SearchSortByAge([
+        { id: "a", when: "hace 2 días" }
+        { id: "b", when: "" }
+        { id: "c", when: "hace 3 horas" }
+        { id: "d", when: "hace 1 año" }
+        { id: "e", when: "5 minutes ago" }
+    ])
+    order = ""
+    for each item in sorted
+        order = order + item.id
+    end for
+    check("sort by age", order, "ecadb")
+    check("sort by age clean", sorted[0].DoesExist("agekey"), false)
+    check("sort by age empty", SearchSortByAge([]).Count(), 0)
+    mix = YtItemFromLockup({ "contentId": "RDabc", "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST" })
+    check("mix skipped", mix, invalid)
+
+    ' --- Analizador con respuestas reales de YouTube (canal, lista, «show», directo, vídeo)
+    parts = []
+    for each name in ["channelRenderer", "lockup_LOCKUP_CONTENT_TYPE_PLAYLIST", "lockup_LOCKUP_CONTENT_TYPE_SHOW", "videoRenderer_live", "videoRenderer"]
+        parts.Push(ParseJson(ReadAsciiFile("pkg:/tests/live-samples/" + name + ".json")))
+    end for
+    live = YtListResult({ "contents": parts }, true)
+    check("live parsed", live.items.Count(), 5)
+    ch = live.items[0]
+    check("ch kind", ch.kind, "channel")
+    check("ch id", ch.id, "UC2zeO_TL70Yx8bswPmod0vg")
+    check("ch title", ch.title, "cooking videos")
+    check("ch thumb https", ch.thumb.Left(23), "https://yt3.ggpht.com/f")
+    check("ch thumb big", ch.thumb.Instr("s176") > 0, true)
+    check("ch meta", ch.views, "@mosescookingvideos · 35.7K subscribers")
+    pl = live.items[1]
+    check("pl kind", pl.kind, "playlist")
+    check("pl id", pl.id, "PLtIqkw7GCACH8L1KxBP6Rn_IyA43v0NI8")
+    check("pl title", pl.title, "Miniature Cooking")
+    check("pl channel", pl.channel, "Miniature Cooking")
+    check("pl count", pl.count, "167 videos")
+    check("pl thumb", pl.thumb.Left(27), "https://i.ytimg.com/vi/ySOZ")
+    check("pl no views", pl.views, "")
+    sh = live.items[2]
+    check("show is list", sh.kind, "playlist")
+    check("show id", sh.id, "PLcl0kBajtGOxxqzYF5xZgC10iamoTqVD1")
+    check("show count", sh.count, "369 episodes")
+    check("show channel", sh.channel, "Allrecipes")
+    lv = live.items[3]
+    check("live kind", lv.kind, "video")
+    check("live flag", lv.live, true)
+    check("live no dur", lv.dur, "")
+    vd = live.items[4]
+    check("video kind", vd.kind, "video")
+    check("video not live", vd.live, false)
+    check("video has dur", vd.dur <> "", true)
+    check("video has when", SearchAgeSeconds(vd.when) > 0, true)
+    check("filter keeps lists", YtFilterResults(live.items, { type: "playlist" }).Count(), 2)
+    check("filter keeps channel", YtFilterResults(live.items, { type: "channel" }).Count(), 1)
+    check("filter keeps videos", YtFilterResults(live.items, { type: "video" }).Count(), 2)
+
 
     if m.fail = 0 then print "ALL OK" else print "FAILED: "; m.fail
 end sub

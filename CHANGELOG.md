@@ -1,5 +1,26 @@
 # Novedades
 
+## 0.3.0 — 30-nov-2026
+
+**Nuevo**
+
+- **Filtros en la búsqueda.** Bajo el cuadro de búsqueda: **Ordenar** (relevancia, más vistos, más recientes), **Fecha** (última hora a este año), **Tipo** (vídeos, en directo, canales, listas) y **Duración**. Los resultados se recargan al elegir; el filtro activo se ve resaltado.
+- **Canales y listas en los resultados**, con su tarjeta (avatar del canal, número de vídeos de la lista, insignias CANAL / LISTA / EN DIRECTO). Las listas se abren en su propia pantalla.
+- **Cuadro de búsqueda en Inicio**, encima de «Vistos recientemente», con el foco directo en el último vídeo visto.
+- Menú **\*** según el tipo: «Abrir el canal» / «Abrir la lista»; «Ir a…» no aparece dentro del mismo canal.
+
+**Cambios**
+
+- «Más recientes» se ordena en la tele (YouTube retiró el orden por fecha en 2025) y «Fecha» se vuelve a comprobar en la tele, porque YouTube deja pasar resultados fuera de rango.
+- Si un filtro deja una página casi vacía, la app pide sola las siguientes (hasta 4) en vez de mostrar «sin resultados».
+- Tarjetas con canal, vistas y fecha en una sola línea.
+
+**Calidad**
+
+- Prueba de contrato semanal contra YouTube real (`.github/workflows/contrato-youtube.yml`): valores de cada filtro, formato de las respuestas y sugerencias.
+- Pruebas del analizador con respuestas reales capturadas (canal, lista, «show», directo, vídeo), ~310 comprobaciones.
+- Prueba de mutaciones (`tests/mutate.py`, 17/17 detectadas) y comprobación de nodos y campos de los XML (`tests/check-xml.mjs`), ambas en CI.
+
 ## 0.2.0 — 29-nov-2026
 
 **Nuevo**

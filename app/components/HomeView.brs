@@ -5,8 +5,19 @@ function sections() as object
     return ["Inicio", "Buscar", "Suscripciones", "Guardados", "Ajustes"]
 end function
 
+' Filtros en el orden de los botones.
+function filterNames() as object
+    return ["sort", "date", "type", "dur"]
+end function
+
 sub init()
     m.menu = m.top.findNode("menu")
+    m.hint = m.top.findNode("hint")
+    m.searchPanel = m.top.findNode("searchPanel")
+    m.barFrame = m.top.findNode("barFrame")
+    m.barText = m.top.findNode("barText")
+    m.chips = m.top.findNode("chips")
+    m.caption = m.top.findNode("caption")
     m.recentGrid = m.top.findNode("recentGrid")
     m.searchGrid = m.top.findNode("searchGrid")
     m.subsGrid = m.top.findNode("subsGrid")
@@ -28,10 +39,14 @@ sub init()
     m.subsLoaded = 0
     m.subsDirty = true
     m.settingKeys = []
+    m.filters = SearchDefaultFilters()
+    m.chipIndex = 0
+    m.gridFocusPending = false
 
-    m.recentGrid.heading = "Vistos recientemente"
-    m.searchGrid.heading = "Buscar"
-    m.searchGrid.emptytext = "Pulsa OK para buscar un vídeo."
+    buildChips()
+    m.recentGrid.showheading = false
+    m.searchGrid.showheading = false
+    m.searchGrid.emptytext = "Pulsa OK en la barra para buscar un vídeo."
     m.searchGrid.feed = { kind: "none" }
     m.subsGrid.heading = "Suscripciones"
     m.savedGrid.heading = "Guardados"
@@ -39,13 +54,15 @@ sub init()
     for each grid in [m.recentGrid, m.searchGrid, m.subsGrid, m.savedGrid]
         grid.observeField("action", "onGridAction")
     end for
+    m.searchGrid.observeField("count", "onSearchCount")
     m.menu.observeField("itemFocused", "onMenuFocused")
     m.menu.observeField("itemSelected", "onMenuSelected")
     m.settings.observeField("itemSelected", "onSettingSelected")
 
     showSection("Inicio")
-    ' Con historial, la app abre directamente sobre el último vídeo visto.
-    if m.recentGrid.count > 0 then m.area = "grid"
+    ' Con historial, la app abre directamente sobre el último vídeo visto; si no,
+    ' sobre la barra de búsqueda.
+    if m.recentGrid.count > 0 then m.area = "grid" else m.area = "bar"
 end sub
 
 sub onGridAction(event as object)
@@ -58,14 +75,24 @@ sub onActive()
     if m.section = "Inicio" then loadRecent()
     grid = currentGrid()
     if m.area = "grid" and grid <> invalid and grid.count > 0
-        grid.active = true
+        focusGrid()
     else if m.area = "settings"
         m.settings.setFocus(true)
+        updateHint()
+    else if m.area = "bar" and hasBar()
+        focusBar()
+    else if m.area = "chips" and m.section = "Buscar" and m.query <> ""
+        ' Los resultados pudieron llegar mientras la vista estaba tapada.
+        if m.gridFocusPending and m.searchGrid.count > 0 then focusGrid() else focusChips(m.chipIndex)
     else
-        m.area = "menu"
-        m.menu.setFocus(true)
+        focusMenu()
     end if
 end sub
+
+' Inicio y Buscar tienen barra de búsqueda arriba.
+function hasBar() as boolean
+    return m.section = "Inicio" or m.section = "Buscar"
+end function
 
 function currentGrid() as dynamic
     if m.section = "Inicio" then return m.recentGrid
@@ -84,6 +111,8 @@ sub showSection(name as string)
     m.section = name
     m.recentGrid.visible = (name = "Inicio")
     m.searchGrid.visible = (name = "Buscar")
+    m.searchPanel.visible = (name = "Inicio" or name = "Buscar")
+    renderBar()
     m.subsGrid.visible = (name = "Suscripciones")
     m.savedGrid.visible = (name = "Guardados")
     m.settingsPanel.visible = (name = "Ajustes")
@@ -102,7 +131,7 @@ end sub
 
 sub loadRecent()
     if StoreSettings().history
-        m.recentGrid.emptytext = "Aquí aparecerán los últimos vídeos que veas. Baja hasta «Buscar» y pulsa OK para empezar."
+        m.recentGrid.emptytext = "Aquí aparecerán los últimos vídeos que veas. Sube hasta el cuadro de búsqueda y pulsa OK para empezar."
         m.recentGrid.feed = { kind: "history" }
     else
         m.recentGrid.emptytext = "El historial está desactivado. Puedes activarlo en Ajustes."
@@ -127,42 +156,192 @@ end sub
 
 sub onMenuSelected()
     if sections()[m.menu.itemSelected] = "Buscar"
-        m.top.action = { act: "search" }
+        openSearch()
     else
         enterPanel()
     end if
+end sub
+
+sub openSearch()
+    m.top.action = { act: "search" }
 end sub
 
 sub enterPanel()
     if m.section = "Ajustes"
         m.area = "settings"
         m.settings.setFocus(true)
+        updateHint()
+        return
+    end if
+    if hasBar()
+        focusBar()
         return
     end if
     grid = currentGrid()
-    if grid <> invalid and grid.count > 0
-        m.area = "grid"
-        grid.active = true
-    else if m.section = "Buscar" or m.section = "Inicio"
-        m.top.action = { act: "search" }
+    if grid <> invalid and grid.count > 0 then focusGrid()
+end sub
+
+' --- Barra de búsqueda y filtros ---------------------------------------------
+
+sub renderBar()
+    if m.section = "Buscar" and m.query <> ""
+        m.barText.text = m.query
+        m.barText.color = "0xF2F2F4FF"
+    else
+        m.barText.text = "Buscar en YouTube o escribir un enlace"
+        m.barText.color = "0x8A8D96FF"
     end if
+    m.chips.visible = (m.section = "Buscar" and m.query <> "")
+    m.caption.visible = (m.section = "Inicio" and StoreSettings().history)
+    renderChips()
+end sub
+
+sub buildChips()
+    names = filterNames()
+    for i = 0 to names.Count() - 1
+        chip = m.chips.createChild("Group")
+        chip.translation = [i * 236, 0]
+        background = chip.createChild("Rectangle")
+        background.width = 218
+        background.height = 40
+        label = chip.createChild("Label")
+        label.width = 202
+        label.height = 40
+        label.translation = [8, 0]
+        label.horizAlign = "center"
+        label.vertAlign = "center"
+        label.font = "font:SmallestSystemFont"
+    end for
+end sub
+
+sub renderChips()
+    names = filterNames()
+    for i = 0 to names.Count() - 1
+        chip = m.chips.getChild(i)
+        background = chip.getChild(0)
+        label = chip.getChild(1)
+        name = names[i]
+        label.text = SearchChipText(m.filters, name)
+        if m.area = "chips" and m.chipIndex = i
+            background.color = "0x2B5FD9FF"
+            label.color = "0xFFFFFFFF"
+        else if not SearchFilterApplies(m.filters, name)
+            background.color = "0x1C1D21FF"
+            label.color = "0x5E616AFF"
+        else if not SearchFilterIsDefault(m.filters, name)
+            ' Filtro activo: se distingue sin necesidad de foco.
+            background.color = "0x24365FFF"
+            label.color = "0xFFFFFFFF"
+        else
+            background.color = "0x24262CFF"
+            label.color = "0xD6D8DEFF"
+        end if
+    end for
+end sub
+
+' Pista del menú lateral según dónde está el foco.
+sub updateHint()
+    if m.area = "bar"
+        m.hint.text = "OK: buscar"
+    else if m.area = "chips"
+        m.hint.text = "OK: cambiar el filtro"
+    else if m.area = "settings"
+        m.hint.text = "OK: cambiar"
+    else
+        m.hint.text = "OK: reproducir o abrir" + Chr(10) + "*: más acciones"
+    end if
+end sub
+
+sub focusBar()
+    m.area = "bar"
+    m.gridFocusPending = false
+    m.barFrame.color = "0x2B5FD9FF"
+    ' El foco va a un nodo de la barra (no a la vista, que es antecesora de la
+    ' cuadrícula): las teclas suben igualmente a onKeyEvent.
+    m.barFrame.setFocus(true)
+    renderChips()
+    updateHint()
+end sub
+
+sub focusChips(index as integer)
+    m.area = "chips"
+    m.barFrame.color = "0x2A2C33FF"
+    m.chipIndex = index
+    m.chips.setFocus(true)
+    renderChips()
+    updateHint()
+end sub
+
+sub focusGrid()
+    grid = currentGrid()
+    if grid = invalid or grid.count = 0 then return
+    m.area = "grid"
+    m.gridFocusPending = false
+    m.barFrame.color = "0x2A2C33FF"
+    grid.active = true
+    renderChips()
+    updateHint()
 end sub
 
 sub focusMenu()
     m.area = "menu"
+    m.gridFocusPending = false
+    m.barFrame.color = "0x2A2C33FF"
     m.menu.setFocus(true)
+    renderChips()
+    updateHint()
+end sub
+
+' Tras una búsqueda el foco espera en los filtros; al llegar resultados pasa a ellos.
+sub onSearchCount()
+    if m.gridFocusPending and m.top.active and m.area = "chips" and m.searchGrid.count > 0 then focusGrid()
+end sub
+
+' Filtro elegido en el diálogo de la escena. Se guarda tal cual (al volver de
+' «Canales» a «Vídeos» se recuperan la fecha y la duración); se normaliza al pedir.
+sub onFilter()
+    change = m.top.filter
+    if change = invalid or change.name = invalid then return
+    m.filters[change.name] = change.value
+    m.gridFocusPending = false
+    if m.query <> "" then loadResults()
+    focusChips(m.chipIndex)
+end sub
+
+sub openFilter(index as integer)
+    ' Con el diálogo abierto, la llegada de resultados no debe mover el foco.
+    m.gridFocusPending = false
+    name = filterNames()[index]
+    if not SearchFilterApplies(m.filters, name)
+        m.top.action = { act: "toast", text: "Los canales y las listas solo se pueden filtrar por tipo." }
+        return
+    end if
+    m.top.action = { act: "filter", name: name, filters: m.filters }
+end sub
+
+sub loadResults()
+    summary = SearchFiltersSummary(m.filters)
+    if summary = ""
+        m.searchGrid.emptytext = "No se encontró ningún resultado."
+    else
+        m.searchGrid.emptytext = "No se encontró ningún resultado con estos filtros (" + summary + "). Prueba a cambiarlos."
+    end if
+    m.searchGrid.feed = { kind: "search", query: m.query, filters: SearchNormalizeFilters(m.filters) }
+    renderBar()
 end sub
 
 sub onQuery()
-    m.query = m.top.query
-    if m.query = "" then return
+    query = m.top.query
+    if query = "" then return
+    m.query = query
     m.menu.jumpToItem = 1
     showSection("Buscar")
-    m.searchGrid.heading = "Resultados de «" + UTruncate(m.query, 40) + "»"
-    m.searchGrid.emptytext = "No se encontró ningún vídeo."
-    m.searchGrid.feed = { kind: "search", query: m.query }
-    m.area = "grid"
-    if m.top.active then m.searchGrid.active = true
+    loadResults()
+    ' Mientras cargan, el foco espera en los filtros y pasa a los resultados en
+    ' cuanto llegan (onSearchCount).
+    focusChips(m.chipIndex)
+    m.gridFocusPending = true
+    if not m.top.active then m.area = "chips"
 end sub
 
 sub onRefresh()
@@ -179,7 +358,9 @@ sub onRefresh()
     ' Si la lista se quedó vacía, el foco vuelve al menú.
     if m.top.active and m.area = "grid"
         grid = currentGrid()
-        if grid = invalid or (grid.count = 0 and m.section <> "Suscripciones") then focusMenu()
+        if grid = invalid or (grid.count = 0 and m.section <> "Suscripciones")
+            if hasBar() then focusBar() else focusMenu()
+        end if
     end if
 end sub
 
@@ -284,11 +465,56 @@ function onKeyEvent(key as string, press as boolean) as boolean
             enterPanel()
             return true
         end if
-    else
-        if key = "left" or key = "back"
+        return false
+    end if
+
+    if m.area = "bar"
+        if key = "OK"
+            openSearch()
+            return true
+        else if key = "down"
+            if m.section = "Buscar" and m.query <> "" then focusChips(m.chipIndex) else focusGrid()
+            return true
+        else if key = "left" or key = "back"
             focusMenu()
             return true
         end if
+        return key = "up" or key = "right"
+    end if
+
+    if m.area = "chips"
+        ' El usuario ya está en los filtros: no se le quita el foco al llegar resultados.
+        m.gridFocusPending = false
+        if key = "left"
+            if m.chipIndex > 0 then focusChips(m.chipIndex - 1) else focusMenu()
+            return true
+        else if key = "right"
+            if m.chipIndex < filterNames().Count() - 1 then focusChips(m.chipIndex + 1)
+            return true
+        else if key = "OK"
+            openFilter(m.chipIndex)
+            return true
+        else if key = "up"
+            focusBar()
+            return true
+        else if key = "down"
+            focusGrid()
+            return true
+        else if key = "back"
+            focusMenu()
+            return true
+        end if
+        return false
+    end if
+
+    ' Cuadrícula: Arriba desde la primera fila sube a los filtros o a la barra.
+    if key = "up" and m.area = "grid" and hasBar()
+        if m.section = "Buscar" and m.query <> "" then focusChips(m.chipIndex) else focusBar()
+        return true
+    end if
+    if key = "left" or key = "back"
+        focusMenu()
+        return true
     end if
     return false
 end function

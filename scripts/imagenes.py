@@ -422,7 +422,7 @@ class Shot(C):
 if __name__ == "__main__":
     import shutil
     shots = sys.argv[1] if len(sys.argv) > 1 else None
-    real = ["inicio", "buscar", "buscar-recientes", "resultados", "acciones", "suscripciones", "ajustes", "codigo-tv", "conectado"]
+    real = ["inicio", "buscar", "buscar-recientes", "resultados", "filtros", "acciones", "suscripciones", "ajustes", "codigo-tv", "conectado"]
     if shots:
         for name in real:
             src = os.path.join(shots, name + ".png")

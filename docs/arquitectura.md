@@ -20,7 +20,8 @@ app/source/Util.brs             lectura tolerante de JSON, textos, fechas, anál
 app/source/Store.brs            ajustes, guardados, suscripciones, historial (con progreso),
                                 búsquedas recientes e identidad para el envío, en el registro
 app/source/Http.brs             peticiones HTTP (una, o varias en paralelo)
-app/source/Innertube.brs        búsqueda, sugerencias, canal, flujos, RSS, SponsorBlock
+app/source/Innertube.brs        búsqueda, sugerencias, canal, listas, flujos, RSS, SponsorBlock
+app/source/Search.brs           filtros de búsqueda: opciones, `params` de YouTube, fechas, orden propio
 app/source/Dash.brs             manifiesto DASH a partir de los formatos de YouTube
 app/source/Cast.brs             envío desde el celular: SSDP, DIAL, HTTP mínimo y Lounge
                                 (funciones puras, probadas sin red)
@@ -110,3 +111,7 @@ Las claves de los objetos propios van en minúsculas a propósito: BrightScript 
 - Abrir YT Clean cerrada desde la app de YouTube del celular: requiere registro en la tienda de Roku.
 - Listas de reproducción de YouTube y cola: pendientes.
 - Comentarios, recomendaciones, tendencias e inicio de sesión: fuera por diseño, como en la app Android.
+
+## Filtros de búsqueda (0.3)
+
+`SearchParams` codifica los filtros en el campo `params` de `/youtubei/v1/search`: un protobuf en Base64 (campo 1, orden: 3 = vistas; campo 2, filtros: 1 fecha 1-5, 2 tipo 1 vídeo / 2 canal / 3 lista, 3 duración 1 corta / 3 media / 2 larga, 8 directo). YouTube retiró el orden por fecha (2) en 2025: «Más recientes» se pide como relevancia, se leen 3 páginas y se ordena en la tele por la fecha del resultado (`SearchSortByAge`). Como «Última hora» y «Hoy» dejan pasar resultados antiguos, `YtFilterResults` los vuelve a filtrar (`SearchKeepByDate`) y quita lo que no es del tipo pedido. Los resultados llevan `kind` (`video`, `channel`, `playlist`): los canales abren `ChannelView` con `channel` y las listas con `playlist` (browse `VL` + id). Las mezclas (`RD…`) se descartan.

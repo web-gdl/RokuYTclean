@@ -27,7 +27,7 @@ La identidad para el envío desde el celular consiste en un ID de dispositivo al
 
 | Destino | Cuándo | Qué recibe |
 |---|---|---|
-| `www.youtube.com` (búsqueda, canales, vídeos, RSS) | Al buscar, abrir un canal, reproducir o actualizar suscripciones | La IP de la tele y lo que consultas, sin cuenta |
+| `www.youtube.com` (búsqueda, canales, listas, vídeos, RSS) | Al buscar, abrir un canal o una lista, reproducir o actualizar suscripciones | La IP de la tele y lo que consultas (con los filtros elegidos), sin cuenta. Los filtros no se guardan en la tele |
 | `suggestqueries.google.com` | Mientras escribes en la búsqueda, 1 s después de la última tecla, si **Sugerencias al escribir** está activado | La IP de la tele, el texto escrito hasta ese momento (no si parece un enlace o un ID), el idioma y el país |
 | `www.youtube.com/api/lounge` | Solo con **Recibir vídeos del celular** activado: cuando un celular de la red busca la tele, al pedir un código de TV y, si hay celulares vinculados por código, cada vez que abres la app | La IP de la tele, el ID de dispositivo aleatorio, la «pantalla» de YouTube, el nombre **«YT Clean (nombre de tu Roku)»** y lo que se reproduce mientras hay sesión (vídeo, posición, estado) |
 | `*.googlevideo.com` | Al reproducir (y al comprobar antes cada fuente) | La IP de la tele y el vídeo que se descarga |

@@ -14,12 +14,21 @@ cd tools && npm ci && cd ..
 
 ```bash
 tools/node_modules/.bin/bsc --project bsconfig.json   # sintaxis y funciones inexistentes
-tests/run.sh                                          # pruebas de la lógica (~200 comprobaciones)
+node tests/check-xml.mjs                              # nodos y campos de los XML (bsc no los mira)
+tests/run.sh                                          # pruebas de la lógica (~310 comprobaciones)
+python3 tests/mutate.py                               # cada fallo introducido debe hacer fallar las pruebas
+tests/live/run.sh                                     # contrato con YouTube real (necesita internet)
 tests/e2e_cast.sh prueba                              # envío desde el celular, de punta a punta
 tests/e2e_cast.sh robustez                            # lo mismo con cola, «siguiente» y errores de red
 ```
 
-**Pruebas de la lógica.** `tests/run.sh` ejecuta `tests/test.brs` con el intérprete [brs-engine](https://github.com/lvcabral/brs-engine) (`brs-cli`), que incluye el registro, `roByteArray` y la codificación de URL de una Roku. Cubre: análisis de enlaces, lectura de resultados (`tests/search.json`), RSS (`tests/feed.txt`), manifiesto DASH (`tests/player.json`), almacén (historial con progreso, búsquedas, migración de ajustes, espacio), sugerencias y todo el protocolo de envío (SSDP, DIAL, HTTP, bloques y órdenes de Lounge, mensajes de estado).
+**Pruebas de la lógica.** `tests/run.sh` ejecuta `tests/test.brs` con el intérprete [brs-engine](https://github.com/lvcabral/brs-engine) (`brs-cli`), que incluye el registro, `roByteArray` y la codificación de URL de una Roku. Cubre: análisis de enlaces, lectura de resultados (`tests/search.json`), RSS (`tests/feed.txt`), manifiesto DASH (`tests/player.json`), almacén (historial con progreso, búsquedas, migración de ajustes, espacio), sugerencias, filtros de búsqueda (valores exactos de `params`, fechas, orden propio), respuestas reales capturadas en `tests/live-samples/` (canal, lista, «show», directo) y todo el protocolo de envío (SSDP, DIAL, HTTP, bloques y órdenes de Lounge, mensajes de estado).
+
+**XML.** `tests/check-xml.mjs` comprueba cada nodo y atributo de `app/components/*.xml` contra los datos de nodos de BrighterScript (`roku-types`): un campo mal escrito en SceneGraph no da error, simplemente no hace nada.
+
+**Mutaciones.** `tests/mutate.py` introduce, de uno en uno, fallos realistas (un filtro ignorado, el orden por fecha invertido, una insignia perdida…) y exige que `tests/run.sh` falle con cada uno. Si alguno sobrevive, falta una prueba.
+
+**Contrato con YouTube.** `tests/live/run.sh` (y el flujo `contrato-youtube.yml`, cada lunes) busca en YouTube real con cada filtro que genera `SearchParams` y comprueba que el resultado cambia como debe; también guarda muestras de cada tipo de bloque para las pruebas del analizador.
 
 **Punta a punta.** `tests/e2e_cast.sh` compila la app con `bs_const=DEBUG_LOUNGE=true`, la arranca en el simulador, la maneja con el control remoto simulado (ECP) y la conecta a `tests/fake_lounge.py`, un servidor que imita a YouTube Lounge (sesión, código de TV y órdenes como las de un celular). Después `tests/e2e_check.py` comprueba lo que la tele envió: sesión, código, `nowPlaying` con la posición en la cola, que los envíos van de uno en uno, renovación del token, reconexión tras «Unknown SID» o respuestas vacías y ausencia de tormentas de peticiones.
 

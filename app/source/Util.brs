@@ -180,3 +180,46 @@ function UClock(seconds as integer) as string
     end if
     return minutes.ToStr() + ":" + tail
 end function
+
+function UIsNumber(value as dynamic) as boolean
+    if value = invalid then return false
+    return GetInterface(value, "ifInt") <> invalid or GetInterface(value, "ifFloat") <> invalid or GetInterface(value, "ifDouble") <> invalid or GetInterface(value, "ifLongInt") <> invalid
+end function
+
+' true si se pueden comparar con "=" sin error: los dos textos, los dos números o los dos booleanos.
+function USameKind(a as dynamic, b as dynamic) as boolean
+    if a = invalid or b = invalid then return false
+    if UIsStr(a) and UIsStr(b) then return true
+    if UIsNumber(a) and UIsNumber(b) then return true
+    if GetInterface(a, "ifBoolean") <> invalid and GetInterface(b, "ifBoolean") <> invalid then return true
+    return false
+end function
+
+' Base64 estándar de una lista de bytes (enteros 0-255).
+function UBase64(bytes as object) as string
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    out = ""
+    count = bytes.Count()
+    i = 0
+    while i < count
+        b0 = bytes[i]
+        b1 = 0
+        b2 = 0
+        if i + 1 < count then b1 = bytes[i + 1]
+        if i + 2 < count then b2 = bytes[i + 2]
+        out = out + alphabet.Mid(b0 >> 2, 1)
+        out = out + alphabet.Mid(((b0 and 3) << 4) or (b1 >> 4), 1)
+        if i + 1 < count
+            out = out + alphabet.Mid(((b1 and 15) << 2) or (b2 >> 6), 1)
+        else
+            out = out + "="
+        end if
+        if i + 2 < count
+            out = out + alphabet.Mid(b2 and 63, 1)
+        else
+            out = out + "="
+        end if
+        i = i + 3
+    end while
+    return out
+end function

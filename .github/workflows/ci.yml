@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'gauntlet/**']
   pull_request:
 
 permissions:
@@ -20,8 +20,12 @@ jobs:
         run: cd tools && npm ci
       - name: Comprobación estática (BrighterScript)
         run: tools/node_modules/.bin/bsc --project bsconfig.json
+      - name: Nodos y campos de los XML
+        run: node tests/check-xml.mjs
       - name: Pruebas de la lógica
         run: tests/run.sh
+      - name: Pruebas de mutación (cada fallo introducido debe detectarse)
+        run: python3 tests/mutate.py | tee /tmp/mut.txt && grep -q 'SOBREVIVE\|??' /tmp/mut.txt && exit 1 || true
       - name: Empaquetar
         run: scripts/package.sh
       - name: La app publicada no incluye el modo de prueba

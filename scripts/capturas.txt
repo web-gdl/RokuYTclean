@@ -5,8 +5,7 @@ wait 2
 shot acciones
 key Back
 wait 1
-key Left
-key Down
+key Up
 key Select
 wait 2
 shot buscar-recientes
@@ -16,6 +15,15 @@ shot buscar
 key Play
 wait 4
 shot resultados
+key Up
+wait 1
+key Select
+wait 2
+key Down
+key Down
+key Select
+wait 4
+shot filtros
 key Left
 key Down
 wait 4

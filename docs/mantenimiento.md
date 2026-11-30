@@ -58,6 +58,10 @@ scripts/package.sh
 
 Sube `dist/YTClean-Roku.zip` con **Replace with zip**.
 
+## Filtros de búsqueda
+
+Si un filtro deja de funcionar (por ejemplo, «Más vistos» devuelve lo mismo que «Relevancia»), mira el último **Contrato con YouTube** en Actions: cada comprobación dice qué filtro falló. Los valores están en `SearchParamBytes` (`app/source/Search.brs`); compáralos con el `params` que genera youtube.com al elegir ese filtro (pestaña Red del navegador, petición `search`). Después de cambiarlos, actualiza las pruebas `p …` de `tests/test.brs`.
+
 ## Envío desde el celular
 
 La primera línea del diagnóstico dice, por ejemplo: «Recibir del celular: sesión conectada; DIAL escuchando en 192.168.1.50:9087».

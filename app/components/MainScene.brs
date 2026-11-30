@@ -90,7 +90,15 @@ sub perform(action as dynamic)
         if topIs("SearchView") then popView()
         play(action.item)
     else if act = "channel"
+        if topIs("SearchView") then popView()
         pushView("ChannelView", { channel: { id: action.id, name: action.name } })
+    else if act = "playlist"
+        if topIs("SearchView") then popView()
+        pushView("ChannelView", { playlist: { id: action.id, name: action.name } })
+    else if act = "filter"
+        showFilter(action.name, action.filters)
+    else if act = "setfilter"
+        m.home.filter = { name: action.name, value: action.value }
     else if act = "options"
         showOptions(action.item)
     else if act = "close"
@@ -244,24 +252,38 @@ end sub
 
 sub showOptions(item as object)
     m.optionItem = item
-    labels = ["Reproducir"]
-    m.optionActs = ["play"]
-    resume = StoreResumePosition(UStr(item.id))
-    if resume > 0
-        labels[0] = "Seguir viendo (desde " + UClock(resume) + ")"
-        labels.Push("Ver desde el principio")
-        m.optionActs.Push("fromstart")
-    end if
-    if StoreIsSaved(item.id)
-        labels.Push("Quitar de guardados")
+    kind = UStr(item.kind)
+    labels = []
+    m.optionActs = []
+    if kind = "channel"
+        labels.Push("Abrir el canal")
+        m.optionActs.Push("channel")
+    else if kind = "playlist"
+        labels.Push("Abrir la lista")
+        m.optionActs.Push("playlist")
     else
-        labels.Push("Guardar")
+        labels.Push("Reproducir")
+        m.optionActs.Push("play")
+        resume = StoreResumePosition(UStr(item.id))
+        if resume > 0
+            labels[0] = "Seguir viendo (desde " + UClock(resume) + ")"
+            labels.Push("Ver desde el principio")
+            m.optionActs.Push("fromstart")
+        end if
+        if StoreIsSaved(item.id)
+            labels.Push("Quitar de guardados")
+        else
+            labels.Push("Guardar")
+        end if
+        m.optionActs.Push("save")
     end if
-    m.optionActs.Push("save")
     if UStr(item.channelid) <> ""
         name = UStr(item.channel)
         if name = "" then name = "el canal"
-        if not topIs("ChannelView")
+        ' En la pantalla de ese mismo canal no tiene sentido «Ir a»; en una lista, sí.
+        sameChannel = false
+        if topIs("ChannelView") then sameChannel = (m.stack.Peek().channelid = item.channelid)
+        if kind <> "channel" and not sameChannel
             labels.Push("Ir a " + UTruncate(name, 28))
             m.optionActs.Push("channel")
         end if
@@ -278,6 +300,7 @@ sub showOptions(item as object)
     dialog = CreateObject("roSGNode", "StandardMessageDialog")
     dialog.title = UTruncate(UStr(item.title), 80)
     details = UJoin([UStr(item.channel), UStr(item.dur), UStr(item.meta)])
+    if kind = "channel" or kind = "playlist" then details = UStr(item.meta)
     if details <> "" then dialog.message = [details]
     dialog.buttons = labels
     openDialog(dialog, "onOptionButton")
@@ -298,6 +321,8 @@ sub onOptionButton()
         m.pending = { act: "play", item: entry }
     else if act = "channel"
         m.pending = { act: "channel", id: item.channelid, name: UStr(item.channel) }
+    else if act = "playlist"
+        m.pending = { act: "playlist", id: item.id, name: UStr(item.title) }
     else if act = "save"
         outcome = StoreToggleSaved(item)
         text = "Quitado de guardados"
@@ -310,6 +335,40 @@ sub onOptionButton()
         if outcome = "on" then text = "Ahora sigues a " + UStr(item.channel)
         if outcome = "full" then text = "Has llegado al máximo de " + CfgLimits().subs.ToStr() + " canales."
         m.pending = { act: "changed", text: text }
+    end if
+    closeDialog()
+end sub
+
+' Opciones de un filtro de búsqueda. La elegida se marca con «(actual)».
+sub showFilter(name as string, filters as object)
+    m.filterName = name
+    m.filterValues = []
+    labels = []
+    current = SearchNormalizeFilters(filters)[name]
+    for each option in SearchFilterOptions(name)
+        label = option.label
+        if USameKind(option.value, current)
+            if option.value = current then label = label + "  (actual)"
+        end if
+        labels.Push(label)
+        m.filterValues.Push(option.value)
+    end for
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = SearchFilterTitle(name)
+    if name = "sort"
+        dialog.message = ["YouTube ya no ordena por fecha: «Más recientes» ordena aquí por fecha los 60 resultados más relevantes. Para ver solo lo nuevo, combínalo con el filtro Fecha."]
+    else if name = "type"
+        dialog.message = ["Los canales y las listas solo se pueden filtrar por tipo."]
+    end if
+    dialog.buttons = labels
+    openDialog(dialog, "onFilterButton")
+end sub
+
+sub onFilterButton()
+    if m.dialog = invalid then return
+    index = m.dialog.buttonSelected
+    if index >= 0 and index < m.filterValues.Count()
+        m.pending = { act: "setfilter", name: m.filterName, value: m.filterValues[index] }
     end if
     closeDialog()
 end sub

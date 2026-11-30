@@ -28,12 +28,22 @@ items = []
 for i, (title, channel, dur, views, when) in enumerate(VIDEOS):
     live = dur == "EN DIRECTO"
     items.append({"id": ids[i], "title": title, "channel": channel, "channelid": "UCdemo%d" % i,
-                  "dur": "" if live else dur, "views": views, "when": when, "live": live, "short": False})
+                  "dur": "" if live else dur, "views": views, "when": when, "live": live, "short": False, "kind": "video"})
+# Un canal y una lista, para las capturas del filtro «Tipo».
+items.append({"id": "UCdemo9", "kind": "channel", "title": "Seis Cuerdas MX", "channel": "", "channelid": "UCdemo9",
+              "views": "@seiscuerdas · 1,2 M de suscriptores", "when": "", "dur": "", "live": False, "short": False,
+              "thumb": "pkg:/images/demo/" + ids[0] + ".png"})
+items.append({"id": "PLdemo1", "kind": "playlist", "title": "Curso de guitarra desde cero", "channel": "Seis Cuerdas MX",
+              "channelid": "UCdemo9", "count": "24 vídeos", "views": "", "when": "", "dur": "", "live": False, "short": False,
+              "thumb": "pkg:/images/demo/" + ids[1] + ".png"})
 json.dump({"items": items, "cont": "", "error": ""}, open(os.path.join(app, "images", "demo", "search.json"), "w"), ensure_ascii=False)
-patch("source/Innertube.brs", "function YtSearch(query as string, cont as string, visitor as string) as object",
-      "function YtSearch(query as string, cont as string, visitor as string) as object\n"
-      "    if cont = \"\" then return ParseJson(ReadAsciiFile(\"pkg:/images/demo/search.json\"))\n"
-      "    return { items: [], cont: \"\", error: \"\" }\nend function\n\nfunction YtSearchReal(query as string, cont as string, visitor as string) as object")
+patch("source/Innertube.brs", "function YtSearch(query as string, cont as string, visitor as string, filters as dynamic) as object",
+      "function YtSearch(query as string, cont as string, visitor as string, filters as dynamic) as object\n"
+      "    if cont <> \"\" then return { items: [], cont: \"\", error: \"\" }\n"
+      "    demo = ParseJson(ReadAsciiFile(\"pkg:/images/demo/search.json\"))\n"
+      "    demo.items = YtFilterResults(demo.items, filters)\n"
+      "    if SearchSortsByAge(filters) then demo.items = SearchSortByAge(demo.items)\n"
+      "    return demo\nend function\n\nfunction YtSearchReal(query as string, cont as string, visitor as string, filters as dynamic) as object")
 patch("source/Innertube.brs", "function YtSuggest(query as string) as object",
       "function YtSuggest(query as string) as object\n"
       "    q = query.Trim()\n"

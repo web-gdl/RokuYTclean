@@ -7,6 +7,7 @@
     </interface>
     <script type="text/brightscript" uri="pkg:/source/Config.brs" />
     <script type="text/brightscript" uri="pkg:/source/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/source/Search.brs" />
     <script type="text/brightscript" uri="pkg:/source/Store.brs" />
     <script type="text/brightscript" uri="pkg:/source/Http.brs" />
     <script type="text/brightscript" uri="pkg:/source/Dash.brs" />
